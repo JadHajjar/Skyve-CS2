@@ -47,7 +47,7 @@ public class LocalPdxPackage : Package, IModBase, IWorkshopInfo, IFullThumbnailO
 		InstalledDate = mod.SubscriptionDate;
 		SuggestedGameVersion = mod.RequiredGameVersion;
 		PdxLocalData = mod.LocalData;
-		AccessLevel = mod.AccessControlLevelState switch { ModAccessControlLevelState.Unlisted => AccessLevel.Unlisted, ModAccessControlLevelState.Private => AccessLevel.Private, _ => AccessLevel.Public };
+		AccessLevel = mod.AccessControlLevelState switch { ModAccessControlLevelState.Unlisted => AccessLevel.Unlisted, ModAccessControlLevelState.Private => AccessLevel.Private, ModAccessControlLevelState.Hidden => AccessLevel.Hidden, _ => AccessLevel.Public };
 		ThumbnailPath = mod.LocalData.ThumbnailFilename is null ? string.Empty : CrossIO.Combine(mod.LocalData.FolderAbsolutePath, mod.LocalData.ThumbnailFilename);
 		ServerTime = mod.UpdatedDate ?? default;
 		ServerSize = (long)mod.Size;

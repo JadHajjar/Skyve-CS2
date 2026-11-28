@@ -17,6 +17,21 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public LocaleCS2() : base($"Skyve.Domain.CS2.Properties.LocaleCS2.json") { }
 
 	/// <summary>
+	/// Confirm visibility change
+	/// </summary>
+	public static Translation AclConfirmChange => _instance.GetText("AclConfirmChange");
+
+	/// <summary>
+	/// You won't be able to make this mod hidden again while it has subscribers or other mods depend on it. Do you want to continue?
+	/// </summary>
+	public static Translation AclWarningLeavingHidden => _instance.GetText("AclWarningLeavingHidden");
+
+	/// <summary>
+	/// You won't be able to make this mod private again while it has subscribers or other mods depend on it. Do you want to continue?
+	/// </summary>
+	public static Translation AclWarningLeavingPrivate => _instance.GetText("AclWarningLeavingPrivate");
+
+	/// <summary>
 	/// <para>'{1}' is required for the mod(s) you're adding.  Would you like to also add '{1}' to your playset?</para>
 	/// <para>Plural: The mod(s) you're adding have {0} dependencies: {1}  Would you like to also add them to your playset?</para>
 	/// </summary>
@@ -319,6 +334,11 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation FreeSpace => _instance.GetText("FreeSpace");
 
 	/// <summary>
+	/// Hidden
+	/// </summary>
+	public static Translation Hidden => _instance.GetText("Hidden");
+
+	/// <summary>
 	/// Hide your profile in the main menu
 	/// </summary>
 	public static Translation HideUserSection => _instance.GetText("HideUserSection");
@@ -388,6 +408,16 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	/// Custom Content Location
 	/// </summary>
 	public static Translation JunctionTitle => _instance.GetText("JunctionTitle");
+
+	/// <summary>
+	/// Keep this playset's mods downloaded
+	/// </summary>
+	public static Translation KeepModsDownloaded => _instance.GetText("KeepModsDownloaded");
+
+	/// <summary>
+	/// Keeps this playset's mods downloaded on your disk even when the playset is not active. Disabling this frees up disk space by removing mods that are not needed, they will automatically be downloaded again when required.
+	/// </summary>
+	public static Translation KeepModsDownloadedTip => _instance.GetText("KeepModsDownloaded_Tip");
 
 	/// <summary>
 	/// Last settings backup was {0}
@@ -576,6 +606,11 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	/// Processing files...
 	/// </summary>
 	public static Translation Processing => _instance.GetText("Processing");
+
+	/// <summary>
+	/// Public
+	/// </summary>
+	public static Translation Public => _instance.GetText("Public");
 
 	/// <summary>
 	/// Recent Backups

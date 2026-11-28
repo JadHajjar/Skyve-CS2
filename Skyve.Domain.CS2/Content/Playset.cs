@@ -24,6 +24,7 @@ public class Playset : IPlayset
 		DateUpdated = playset.Updated ?? DateTime.MinValue;
 		ThumbnailUrl = playset.DisplayImagePath;
 		Ownership = (PlaysetOwnership)(int)playset.Ownership;
+		KeepModsDownloaded = playset.KeepModsDownloaded;
 		OnlineInfo = playset.State == PDX.SDK.Contracts.Service.Mods.Enums.PlaysetState.Public ? new SharedPlayset(playset) : null;
 	}
 
@@ -41,6 +42,7 @@ public class Playset : IPlayset
 	public string? ThumbnailUrl { get; }
 	public PlaysetOwnership Ownership { get; }
 	public IOnlinePlayset? OnlineInfo { get; }
+	public bool KeepModsDownloaded { get; set; } = true;
 
 	public override bool Equals(object? obj)
 	{

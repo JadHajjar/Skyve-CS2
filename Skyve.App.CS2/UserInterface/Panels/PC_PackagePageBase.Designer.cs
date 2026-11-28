@@ -342,7 +342,7 @@ partial class PC_PackagePageBase
 			// I_More
 			// 
 			this.I_More.Cursor = System.Windows.Forms.Cursors.Hand;
-			dynamicIcon2.Name = "VertialMore";
+			dynamicIcon2.Name = "VerticalMore";
 			this.I_More.ImageName = dynamicIcon2;
 			this.I_More.Location = new System.Drawing.Point(376, 0);
 			this.I_More.Margin = new System.Windows.Forms.Padding(0);

@@ -86,6 +86,7 @@ partial class PC_PlaysetPage
 			this.L_UsageInfo = new System.Windows.Forms.Label();
 			this.L_Thumbnail = new System.Windows.Forms.Label();
 			this.CB_NoBanner = new SlickControls.SlickCheckbox();
+			this.CB_KeepModsDownloaded = new SlickControls.SlickCheckbox();
 			this.B_EditColor = new SlickControls.SlickButton();
 			this.B_ClearColor = new SlickControls.SlickButton();
 			this.B_ClearThumbnail = new SlickControls.SlickButton();
@@ -546,9 +547,11 @@ partial class PC_PlaysetPage
 			this.TLP_Side.Controls.Add(this.B_EditColor, 0, 5);
 			this.TLP_Side.Controls.Add(this.B_ClearColor, 2, 5);
 			this.TLP_Side.Controls.Add(this.B_ClearThumbnail, 2, 9);
+			this.TLP_Side.Controls.Add(this.CB_KeepModsDownloaded, 0, 10);
 			this.TLP_Side.Location = new System.Drawing.Point(0, 0);
 			this.TLP_Side.Name = "TLP_Side";
-			this.TLP_Side.RowCount = 10;
+			this.TLP_Side.RowCount = 11;
+			this.TLP_Side.RowStyles.Add(new System.Windows.Forms.RowStyle());
 			this.TLP_Side.RowStyles.Add(new System.Windows.Forms.RowStyle());
 			this.TLP_Side.RowStyles.Add(new System.Windows.Forms.RowStyle());
 			this.TLP_Side.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -722,9 +725,25 @@ partial class PC_PlaysetPage
 			this.CB_NoBanner.TabIndex = 27;
 			this.CB_NoBanner.Text = "NoThumbnail";
 			this.CB_NoBanner.CheckChanged += new System.EventHandler(this.ValueChanged);
-			// 
+			//
+			// CB_KeepModsDownloaded
+			//
+			this.CB_KeepModsDownloaded.AutoSize = true;
+			this.CB_KeepModsDownloaded.Checked = false;
+			this.TLP_Side.SetColumnSpan(this.CB_KeepModsDownloaded, 3);
+			this.CB_KeepModsDownloaded.Cursor = System.Windows.Forms.Cursors.Hand;
+			this.CB_KeepModsDownloaded.EnterTriggersClick = false;
+			this.CB_KeepModsDownloaded.Location = new System.Drawing.Point(3, 255);
+			this.CB_KeepModsDownloaded.Margin = new System.Windows.Forms.Padding(3, 10, 3, 3);
+			this.CB_KeepModsDownloaded.Name = "CB_KeepModsDownloaded";
+			this.CB_KeepModsDownloaded.Size = new System.Drawing.Size(115, 34);
+			this.CB_KeepModsDownloaded.SpaceTriggersClick = true;
+			this.CB_KeepModsDownloaded.TabIndex = 31;
+			this.CB_KeepModsDownloaded.Text = "KeepModsDownloaded";
+			this.CB_KeepModsDownloaded.CheckChanged += new System.EventHandler(this.CB_KeepModsDownloaded_CheckChanged);
+			//
 			// B_EditColor
-			// 
+			//
 			this.B_EditColor.AutoSize = true;
 			this.TLP_Side.SetColumnSpan(this.B_EditColor, 2);
 			this.B_EditColor.Cursor = System.Windows.Forms.Cursors.Hand;
@@ -855,6 +874,7 @@ partial class PC_PlaysetPage
 	private SlickButton B_EditThumbnail;
 	private SlickCheckbox CB_LogsToPlayerLog;
 	private SlickCheckbox CB_NoBanner;
+	private SlickCheckbox CB_KeepModsDownloaded;
 	private System.Windows.Forms.Label L_Usage;
 	private System.Windows.Forms.Label L_Color;
 	private System.Windows.Forms.Label L_Thumbnail;

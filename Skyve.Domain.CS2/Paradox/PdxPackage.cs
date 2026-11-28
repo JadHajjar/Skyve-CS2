@@ -50,7 +50,7 @@ public class PdxPackage : IPackage, PdxIMod, IWorkshopInfo, IThumbnailObject, IF
 		Playsets = mod.Playsets;
 		IsSubscribedInActivePlayset = mod.IsSubscribedInActivePlayset;
 		IsEnabledInActivePlayset = mod.IsEnabledInActivePlayset;
-		AccessLevel = mod.AccessControlLevelState switch { ModAccessControlLevelState.Unlisted => AccessLevel.Unlisted, ModAccessControlLevelState.Private => AccessLevel.Private, _ => AccessLevel.Public };
+		AccessLevel = mod.AccessControlLevelState switch { ModAccessControlLevelState.Unlisted => AccessLevel.Unlisted, ModAccessControlLevelState.Private => AccessLevel.Private, ModAccessControlLevelState.Hidden => AccessLevel.Hidden, _ => AccessLevel.Public };
 		Url = $"https://mods.paradoxplaza.com/mods/{Id}/Windows";
 
 		PdxLocalData = mod.LocalData;

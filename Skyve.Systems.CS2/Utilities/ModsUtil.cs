@@ -27,6 +27,7 @@ internal class ModsUtil : IModUtil
 	//private int currentHistoryIndex;
 	private ModStateCollection modConfig = new();
 	private Dictionary<string, int> _orderedMods = [];
+	private readonly System.Threading.SemaphoreSlim _loadOrderSemaphore = new(1, 1);
 	private readonly List<ModStateCollection> _modConfigHistory = [];
 	private readonly HashSet<int> _enabling = [];
 
@@ -54,6 +55,7 @@ internal class ModsUtil : IModUtil
 		_serviceProvider = serviceProvider;
 		_interfaceService = interfaceService;
 		_notifier.CompatibilityDataLoaded += BuildLoadOrder;
+		_notifier.PlaysetChanged += BuildLoadOrder;
 		//_notifier.PlaysetChanged += Notifier_PlaysetChanged;
 		//_notifier.WorkshopSyncEnded += async () => await RefreshModConfig();
 	}
@@ -96,34 +98,65 @@ internal class ModsUtil : IModUtil
 			return;
 		}
 
-		var playset = _workshopService.Context?.Mods.GetActivePlaysetId();
+		var playsetId = _workshopService.Context?.Mods.GetActivePlaysetId();
+		var loadOrderHelper = _serviceProvider.GetService<ILoadOrderHelper>();
 
-		if (playset is null)
+		if (playsetId is null || loadOrderHelper is null)
 		{
 			return;
 		}
 
-		var index = 1;
-		var mods = _serviceProvider.GetService<ILoadOrderHelper>()?.GetOrderedMods().OfType<IMod>();
-		var orderedMods = new List<ModLoadOrder>();
+		await _loadOrderSemaphore.WaitAsync();
 
-		if (mods is null)
+		try
 		{
-			return;
-		}
+			// Order the playset's own mod list, starting from its current load order so that
+			// mods without constraints between them keep their place.
+			var playsetMods = (await _workshopService.GetModsInPlayset(playsetId))
+				.OrderBy(x => x.LoadOrder)
+				.ThenBy(x => x.Id)
+				.ToList();
 
-		foreach (var mod in mods.Distinct(x => x.Id))
-		{
-			orderedMods.Add(new ModLoadOrder
+			var orderedMods = loadOrderHelper.OrderMods(playsetMods).ToList();
+			var loadOrders = new List<ModLoadOrder>(orderedMods.Count);
+			var loadOrderChanged = false;
+			var orderedIds = new Dictionary<string, int>();
+
+			// Load orders are sent as a unique sequence starting at 1, the backend refuses duplicates
+			for (var i = 0; i < orderedMods.Count; i++)
 			{
-				Mod = mod,
-				LoadOrder = index++,
-			});
+				var mod = orderedMods[i];
+				var loadOrder = i + 1;
+
+				loadOrderChanged |= mod.LoadOrder != loadOrder;
+				orderedIds[mod.Id] = loadOrder;
+
+				loadOrders.Add(new ModLoadOrder
+				{
+					Mod = new ModBase(mod.Source, mod.Id),
+					LoadOrder = loadOrder,
+				});
+			}
+
+			_orderedMods = orderedIds;
+
+			var playset = _serviceProvider.GetService<IPlaysetManager>()?.CurrentPlayset;
+			// Subscribed playsets belong to someone else, the SDK refuses changes to their load order
+			var canEditPlayset = playset?.Ownership is not (PlaysetOwnership.SubscribedByCurrentUser or PlaysetOwnership.SubscribedWhileLoggedOut or PlaysetOwnership.Other);
+
+			if (loadOrderChanged && canEditPlayset)
+			{
+				await _workshopService.SetLoadOrder(loadOrders, playsetId);
+			}
 		}
-
-		_orderedMods = orderedMods.ToDictionary(x => x.Mod.Id, x => x.LoadOrder);
-
-		await _workshopService.SetLoadOrder(orderedMods, playset);
+		catch (Exception ex)
+		{
+			_logger.Exception(ex, "Failed to build the load order");
+		}
+		finally
+		{
+			_loadOrderSemaphore.Release();
+		}
 	}
 
 	public void SaveChanges()
@@ -403,7 +436,8 @@ internal class ModsUtil : IModUtil
 			return order;
 		}
 
-		return 0;
+		// Mods that are not part of the active playset's load order are sorted last
+		return int.MaxValue;
 	}
 
 	private bool IsValidModFolder(string dir, out string? dllPath, out Version? version)

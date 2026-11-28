@@ -9,6 +9,7 @@ using Skyve.App.UserInterface.Forms;
 using Skyve.App.UserInterface.Panels;
 using Skyve.Compatibility.Domain;
 using Skyve.Domain.CS2.Paradox;
+using Skyve.Domain.CS2.Utilities;
 using Skyve.Systems.CS2.Services;
 
 using System.Drawing;
@@ -23,6 +24,8 @@ public partial class PC_PackageEdit : PanelContent
 	protected readonly PackageTitleControl L_Title;
 	private readonly IWorkshopService _workshopService;
 	private readonly IModStagingDataBuilder _staging;
+	private ACL _originalAcl;
+	private bool _hasSubscribers;
 
 	public IPackageIdentity Package { get; private set; }
 
@@ -74,8 +77,10 @@ public partial class PC_PackageEdit : PanelContent
 		TB_UserVersion.Enabled = !string.IsNullOrEmpty(staging.MetaData.UserModVersion);
 		TB_GameVersion.Text = staging.MetaData.RecommendedGameVersion;
 		TB_ForumLink.Text = staging.MetaData.ForumLinks?.FirstOrDefault();
-		DD_ACL.Items = staging.MetaData.AccessControlLevelState != ACL.Private ? [ACL.Public, ACL.Unlisted] : [ACL.Public, ACL.Unlisted, ACL.Private];
-		DD_ACL.SelectedItem = staging.MetaData.AccessControlLevelState ?? ACL.Public;
+		_originalAcl = staging.MetaData.AccessControlLevelState is ACL acl and not ACL.Unknown ? acl : ACL.Public;
+		_hasSubscribers = (workshopInfo?.Subscribers ?? 0) > 0;
+		DD_ACL.Items = GetAvailableAcls().ToArray();
+		DD_ACL.SelectedItem = _originalAcl;
 
 		if (CrossIO.FileExists(staging.ThumbnailAbsolutePath))
 		{
@@ -363,9 +368,60 @@ public partial class PC_PackageEdit : PanelContent
 		}
 	}
 
+	/// <summary>
+	/// Mirrors the visibility options of the in-game mods UI: the current and public levels are always offered,
+	/// hidden only when it is the game's default level, and unlisted/private only when the game supports them.
+	/// Moving a mod with subscribers into a more restricted level is not allowed by the backend.
+	/// </summary>
+	private IEnumerable<ACL> GetAvailableAcls()
+	{
+		var gameData = (_workshopService as WorkshopService)?.GameData;
+		var supportsAcl = gameData?.Actions?.ModAccessControlLevel ?? false;
+		var supportsHidden = gameData?.DefaultModAccessControlLevelState == ACL.Hidden;
+
+		foreach (var acl in new[] { ACL.Public, ACL.Unlisted, ACL.Private, ACL.Hidden })
+		{
+			if (acl == _originalAcl)
+			{
+				yield return acl;
+				continue;
+			}
+
+			var offered = acl is ACL.Public || (acl is ACL.Hidden ? supportsHidden : supportsAcl);
+
+			if (offered && !(_hasSubscribers && IsRestrictedChange(_originalAcl, acl)))
+			{
+				yield return acl;
+			}
+		}
+	}
+
+	private static bool IsRestrictedChange(ACL from, ACL to)
+	{
+		return to is ACL.Hidden || (to is ACL.Private && from is ACL.Public or ACL.Unlisted);
+	}
+
 	private async void B_Publish_Click(object sender, EventArgs e)
 	{
+		var acl = DD_ACL.SelectedItem;
+		var aclChanged = acl != _originalAcl;
+
+		if (aclChanged && _hasSubscribers && IsRestrictedChange(acl, _originalAcl))
+		{
+			var warning = _originalAcl is ACL.Hidden ? LocaleCS2.AclWarningLeavingHidden : LocaleCS2.AclWarningLeavingPrivate;
+
+			if (ShowPrompt(warning, LocaleCS2.AclConfirmChange, PromptButtons.YesNo, PromptIcons.Warning) != DialogResult.Yes)
+			{
+				return;
+			}
+		}
+
 		B_Publish.Loading = true;
+
+		if (aclChanged)
+		{
+			_staging.WithModMetaData(builder => builder.WithAccessControlLevelState(acl));
+		}
 
 		_staging
 		  .WithScreenshots(screenshotEditControl.Screenshots)

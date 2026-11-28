@@ -2,6 +2,40 @@
   {
     "Stable": false,
     "Beta": false,
+    "Version": "1.4.0",
+    "Date": "2026-11-28",
+    "ChangeGroups": [
+      {
+        "Name": "Changes",
+        "Changes": [
+          "Added support for the new 'Hidden' mod visibility, hidden mods are now tagged as such and can be selected when editing a mod if the game supports it.",
+          "Fixed the mod visibility selected when editing a mod not being saved, the available options now also match the in-game mods UI.",
+          "Fixed the load order never being applied to your playset, Skyve now orders all of the active playset's mods and sends them as a unique sequence.",
+          "Fixed mods sometimes loading before the mods they require or should load after, mods without any requirements between them now keep their current order.",
+          "Fixed sorting by load order putting mods outside of the load order first, and the compatibility report sorting it in reverse.",
+          "The load order is now also refreshed when switching playsets, and is no longer changed for playsets you are subscribed to."
+        ]
+      }
+    ]
+  },
+  {
+    "Stable": false,
+    "Beta": false,
+    "Version": "1.3.1",
+    "Date": "2026-09-15",
+    "ChangeGroups": [
+      {
+        "Name": "Changes",
+        "Changes": [
+          "Added support to toggle for keeping a playset's mods downloaded.",
+          "Updated to the PDX SDK v2.4.0"
+        ]
+      }
+    ]
+  },
+  {
+    "Stable": false,
+    "Beta": false,
     "Version": "1.3.0",
     "Date": "2026-06-22",
     "ChangeGroups": [

@@ -562,6 +562,36 @@ internal class PlaysetManager : IPlaysetManager
 		return _workshopService.SetPlaysetThumbnail(playset, selectedPath);
 	}
 
+	public async Task<bool> SetKeepModsDownloaded(IPlayset playset, bool keepModsDownloaded)
+	{
+		if (playset?.Id is null)
+		{
+			return false;
+		}
+
+		if (!await _workshopService.SetKeepModsDownloaded(playset.Id, keepModsDownloaded))
+		{
+			return false;
+		}
+
+		if (playset is Playset playset_)
+		{
+			playset_.KeepModsDownloaded = keepModsDownloaded;
+		}
+
+		lock (_playsets)
+		{
+			if (_playsets.TryGet(playset.Id) is Playset cachedPlayset)
+			{
+				cachedPlayset.KeepModsDownloaded = keepModsDownloaded;
+			}
+		}
+
+		_notifier.OnPlaysetUpdated();
+
+		return true;
+	}
+
 	public async Task MigratePlaysetThumbnails()
 	{
 		foreach (var playset in _customPlaysets.Where(x => x.Value.IsCustomThumbnailSet))

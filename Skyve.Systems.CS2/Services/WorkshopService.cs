@@ -922,6 +922,16 @@ public class WorkshopService : IWorkshopService
 		return (await ProcessResult(await Context.Mods.RenamePlayset(playset, name))).Success;
 	}
 
+	public async Task<bool> SetKeepModsDownloaded(string playset, bool keepModsDownloaded)
+	{
+		if (Context is null)
+		{
+			return false;
+		}
+
+		return (await ProcessResult(await Context.Mods.SetKeepModsDownloaded(playset, keepModsDownloaded))).Success;
+	}
+
 	internal async Task<IPlayset?> CreatePlayset(string playsetName)
 	{
 		if (Context is null)

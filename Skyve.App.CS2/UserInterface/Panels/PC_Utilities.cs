@@ -277,7 +277,7 @@ public partial class PC_Utilities : PanelContent
 	{
 		B_VerifyIntegrity.Loading = integrityRunning = true;
 		Notifier_WorkshopSync();
-		await _workshopService.VerifyIntegrity();
+		await Task.Run(async () => await _workshopService.VerifyIntegrity());
 		B_VerifyIntegrity.Loading = integrityRunning = false;
 		Notifier_WorkshopSync();
 	}

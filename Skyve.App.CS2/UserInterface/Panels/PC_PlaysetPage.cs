@@ -76,6 +76,7 @@ public partial class PC_PlaysetPage : PlaysetSettingsPanel
 
 		TLP_Options.Enabled = true;
 		CB_NoBanner.Checked = customPlayset.NoBanner;
+		CB_KeepModsDownloaded.Checked = playset.KeepModsDownloaded;
 
 		I_Color.Visible = B_ClearColor.Visible = customPlayset.Color.HasValue;
 		L_ColorInfo.Text = customPlayset.Color.HasValue ? Locale.PlaysetColorSet : Locale.PlaysetColorNotSet;
@@ -111,6 +112,8 @@ public partial class PC_PlaysetPage : PlaysetSettingsPanel
 
 		SideControl.Playset = Playset;
 		SideControl.Invalidate();
+
+		this.TryInvoke(() => CB_KeepModsDownloaded.Checked = Playset.KeepModsDownloaded);
 	}
 
 	private void Notifier_PlaysetChanged()
@@ -232,6 +235,27 @@ public partial class PC_PlaysetPage : PlaysetSettingsPanel
 	public override void EditName()
 	{
 		SideControl.EditName();
+	}
+
+	private async void CB_KeepModsDownloaded_CheckChanged(object sender, EventArgs e)
+	{
+		if (!Live || CB_KeepModsDownloaded.Checked == Playset.KeepModsDownloaded)
+		{
+			return;
+		}
+
+		var keepModsDownloaded = CB_KeepModsDownloaded.Checked;
+
+		CB_KeepModsDownloaded.Loading = true;
+
+		if (!await _playsetManager.SetKeepModsDownloaded(Playset, keepModsDownloaded))
+		{
+			CB_KeepModsDownloaded.Checked = !keepModsDownloaded;
+
+			ShowPrompt(Locale.FailedToUpdatePlayset, PromptButtons.OK, PromptIcons.Error);
+		}
+
+		CB_KeepModsDownloaded.Loading = false;
 	}
 
 	private async void PlaysetUsage_SelectedValueChanged(object sender, EventArgs e)

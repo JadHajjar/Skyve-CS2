@@ -46,7 +46,7 @@ public class PdxModDetails : IInternalModDetails, IFullThumbnailObject
 		IsInvalid = mod.State is ModState.Unknown;
 		IsBanned = mod.State is not ModState.Published and not ModState.Publishing and not ModState.Removed and not ModState.Unknown;
 		ForumLink = mod.ForumLinks?.FirstOrDefault();
-		AccessLevel = mod.AccessControlLevelState switch { ModAccessControlLevelState.Unlisted => AccessLevel.Unlisted, ModAccessControlLevelState.Private => AccessLevel.Private, _ => AccessLevel.Public };
+		AccessLevel = mod.AccessControlLevelState switch { ModAccessControlLevelState.Unlisted => AccessLevel.Unlisted, ModAccessControlLevelState.Private => AccessLevel.Private, ModAccessControlLevelState.Hidden => AccessLevel.Hidden, _ => AccessLevel.Public };
 		Tags = mod.Tags?.ToDictionary(x => x.Id, x => x.DisplayName) ?? [];
 		Changelog = mod.Changelog?.ToArray(x => new ModChangelog(x)) ?? [];
 		ServerTime = (mod.LatestModUpdate ?? Changelog.Max(x => x.ReleasedDate))?.ToUniversalTime() ?? default;

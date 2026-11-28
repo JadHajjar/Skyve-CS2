@@ -83,6 +83,8 @@
   "DeveloperMode": "Enable Developer Mode",
   "UIDeveloperMode": "Enable UI Developer Mode",
   "LogsToPlayerLog": "Copy logs to Player.log",
+  "KeepModsDownloaded": "Keep this playset's mods downloaded",
+  "KeepModsDownloaded_Tip": "Keeps this playset's mods downloaded on your disk even when the playset is not active.\r\nDisabling this frees up disk space by removing mods that are not needed, they will automatically be downloaded again when required.",
   "InvalidFolderSettings": "Invalid setup detected",
   "InvalidFolderSettingsInfo": "Skyve was not able to properly detect Cities: Skylines II's data folder.\r\n\r\nClick here to manually select the data folder.",
   "SkyvenotSetUpInfo": "Skyve was not set up yet. Please launch Cities: Skylines II with Skyve enabled to complete the setup.\r\n\r\nMake sure mods load successfully, and if not, try creating a new playset with only Skyve included in it.",
@@ -223,5 +225,10 @@
   "ConfigLockedInfo": "Configuration in use by another client, you are currently managing mods another client: \"{0}\".",
   "ConfigLockedRetry": "If you are still making changes, save and close the {0} client, then click Retry.",
   "ConfigLockedTakeLock": "Otherwise, you can ignore this and continue managing mods here. This will overwrite any changes made in {0}.",
-  "ConfigLockedTakeLockButton": "Ignore & continue"
+  "ConfigLockedTakeLockButton": "Ignore & continue",
+  "Public": "Public",
+  "Hidden": "Hidden",
+  "AclConfirmChange": "Confirm visibility change",
+  "AclWarningLeavingHidden": "You won't be able to make this mod hidden again while it has subscribers or other mods depend on it. Do you want to continue?",
+  "AclWarningLeavingPrivate": "You won't be able to make this mod private again while it has subscribers or other mods depend on it. Do you want to continue?"
 }

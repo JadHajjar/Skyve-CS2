@@ -55,6 +55,7 @@ public class PdxPlaysetImport : ITemporaryPlayset
 	ulong IPlayset.ModSize { get; set; }
 	IOnlinePlayset? IPlayset.OnlineInfo { get; }
 	PlaysetOwnership IPlayset.Ownership { get; }
+	bool IPlayset.KeepModsDownloaded => true;
 
 	bool IThumbnailObject.GetThumbnail(IImageService imageService, out Bitmap? thumbnail, out string? thumbnailUrl)
 	{
