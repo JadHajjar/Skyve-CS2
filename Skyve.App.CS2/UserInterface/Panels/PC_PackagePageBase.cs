@@ -3,8 +3,12 @@ using Skyve.App.CS2.UserInterface.Generic;
 using Skyve.App.Interfaces;
 using Skyve.App.UserInterface.Content;
 using Skyve.App.UserInterface.Forms;
+using Skyve.App.UserInterface.Generic;
 using Skyve.App.UserInterface.Panels;
 using Skyve.App.Utilities;
+using Skyve.Domain.CS2.Content;
+using Skyve.Domain.CS2.Paradox;
+using Skyve.Domain.CS2.Utilities;
 using Skyve.Systems.CS2.Services;
 
 using System.Drawing;
@@ -26,6 +30,12 @@ public partial class PC_PackagePageBase : PanelContent
 	private readonly IWorkshopService _workshopService;
 	private readonly ISkyveDataManager _skyveDataManager;
 	private TagControl? addTagControl;
+	private readonly RoundedTableLayoutPanel TLP_Visibility, TLP_AiDisclosure, TLP_Collaborators;
+	private readonly Label L_Visibility, L_HiddenTitle, L_HiddenInfo, L_AiDisclosure, L_DisclosureText, L_Collaborators;
+	private readonly FlowLayoutPanel FLP_SystemTags, FLP_Collaborators;
+	private readonly SlickButton B_AiPolicy;
+	private PdxModDetails? _onlineDetails;
+	private string? _onlineDetailsKey;
 	private bool refreshPending;
 	private bool isReadOnly;
 	private DateTime? lastWorkshopTimestamp;
@@ -55,6 +65,31 @@ public partial class PC_PackagePageBase : PanelContent
 		TLP_TopInfo.Controls.Add(L_Title = new(package) { Dock = DockStyle.Fill });
 		L_Title.MouseClick += I_More_MouseClick;
 		DD_Version.SelectedItemChanged += DD_Version_SelectedItemChanged;
+
+		// Sections matching the in-game mods UI: the hidden notice, AI disclosure and collaborators
+		TLP_Visibility = CreateSection(out L_Visibility);
+		TLP_Visibility.Controls.Add(L_HiddenTitle = new Label { AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+		TLP_Visibility.Controls.Add(L_HiddenInfo = new Label { AutoSize = true, Anchor = AnchorStyles.Left }, 0, 2);
+
+		TLP_AiDisclosure = CreateSection(out L_AiDisclosure);
+		TLP_AiDisclosure.Controls.Add(FLP_SystemTags = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, Margin = default }, 0, 1);
+		TLP_AiDisclosure.Controls.Add(L_DisclosureText = new Label { AutoSize = true, Anchor = AnchorStyles.Left, UseMnemonic = false }, 0, 2);
+		TLP_AiDisclosure.Controls.Add(B_AiPolicy = new SlickButton { Text = "AiDisclosurePolicy", ImageName = "Link", AutoSize = true, Anchor = AnchorStyles.Left, ButtonType = ButtonType.Hidden }, 0, 3);
+		B_AiPolicy.Click += B_AiPolicy_Click;
+
+		TLP_Collaborators = CreateSection(out L_Collaborators);
+		TLP_Collaborators.Controls.Add(FLP_Collaborators = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, Margin = default, FlowDirection = FlowDirection.TopDown, WrapContents = false }, 0, 1);
+
+		// Visibility goes in the free row above the mod info, the others between the tags and the links.
+		// Two auto-sized rows are inserted before the fixed-height bottom spacer row so that it stays last.
+		var spacerRow = TLP_Side.RowStyles.Count - 1;
+		TLP_Side.RowStyles.Insert(spacerRow, new RowStyle());
+		TLP_Side.RowStyles.Insert(spacerRow, new RowStyle());
+		TLP_Side.RowCount = TLP_Side.RowStyles.Count;
+		TLP_Side.SetRow(TLP_Links, 10);
+		TLP_Side.Controls.Add(TLP_Visibility, 0, 4);
+		TLP_Side.Controls.Add(TLP_AiDisclosure, 0, 8);
+		TLP_Side.Controls.Add(TLP_Collaborators, 0, 9);
 
 		if (autoRefresh)
 		{
@@ -165,6 +200,9 @@ public partial class PC_PackagePageBase : PanelContent
 
 		L_Author.Visible = workshopInfo is not null;
 		L_Author.Author = workshopInfo?.Author;
+
+		SetModDetailSections(workshopInfo);
+		LoadOnlineDetails();
 
 		var currentVersion = _packageUtil.GetSelectedVersion(package);
 		DD_Version.Items = workshopInfo?.Changelog.OrderByDescending(x => x.ReleasedDate).ToArray() ?? [];
@@ -295,12 +333,156 @@ public partial class PC_PackagePageBase : PanelContent
 		_notifier.OnRefreshUI(true);
 	}
 
+	private static RoundedTableLayoutPanel CreateSection(out Label header)
+	{
+		var panel = new RoundedTableLayoutPanel
+		{
+			AutoSize = true,
+			AutoSizeMode = AutoSizeMode.GrowAndShrink,
+			ColumnCount = 1,
+			Dock = DockStyle.Top,
+			Visible = false,
+		};
+
+		panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+		panel.Controls.Add(header = new Label { AutoSize = true, Anchor = AnchorStyles.None }, 0, 0);
+
+		return panel;
+	}
+
+	/// <summary>
+	/// The details Skyve keeps for downloaded mods come from the SDK's local cache, which lacks the collaborators
+	/// and AI disclosure. Like the in-game mods UI, the mod page gets the full details online once when it opens.
+	/// </summary>
+	private async void LoadOnlineDetails()
+	{
+		var key = $"{Package.Id}_{Package.Version}";
+
+		if (_onlineDetailsKey == key || Package.IsLocal() || Package.Source != Defaults.WORKSHOP_SOURCE || _workshopService is not WorkshopService workshopService)
+		{
+			return;
+		}
+
+		_onlineDetailsKey = key;
+
+		try
+		{
+			var details = await workshopService.GetOnlineInfoAsync(Package.Id, Package.Version);
+
+			if (details is null || _onlineDetailsKey != key)
+			{
+				return;
+			}
+
+			_onlineDetails = details;
+
+			this.TryInvoke(() => SetModDetailSections(Package.GetWorkshopInfo()));
+		}
+		catch (Exception ex)
+		{
+			ServiceCenter.Get<ILogger>().Exception(ex, $"Failed to get the online details of {Package.Id}");
+		}
+	}
+
+	private void SetModDetailSections(IWorkshopInfo? workshopInfo)
+	{
+		var details = _onlineDetails ?? workshopInfo as PdxModDetails;
+
+		// Hidden notice
+		TLP_Visibility.Visible = workshopInfo?.AccessLevel is AccessLevel.Hidden;
+
+		// AI disclosure: the mod's system tags, the creator's disclosure text and the game's policy
+		{
+			var systemTags = details?.SystemTags ?? [];
+			var disclosure = details?.Disclosure;
+			var policyUrl = (_workshopService as WorkshopService)?.GameData?.AiPolicyUrl;
+
+			FLP_SystemTags.SuspendDrawing();
+			FLP_SystemTags.Controls.Clear(true);
+
+			foreach (var tag in systemTags)
+			{
+				FLP_SystemTags.Controls.Add(new TagControl { TagInfo = new TagItem(Domain.CS2.Enums.TagSource.Workshop, tag.Id, tag.DisplayName ?? tag.Id), Display = true });
+			}
+
+			FLP_SystemTags.ResumeDrawing();
+			FLP_SystemTags.Visible = systemTags.Length > 0;
+
+			// The disclosure is plain text written by the creator, it is never rendered as markdown or html
+			L_DisclosureText.Text = disclosure ?? string.Empty;
+			L_DisclosureText.Visible = !string.IsNullOrWhiteSpace(disclosure);
+
+			B_AiPolicy.Visible = !string.IsNullOrWhiteSpace(policyUrl);
+			TLP_AiDisclosure.Visible = systemTags.Length > 0 || L_DisclosureText.Visible;
+		}
+
+		// Collaborators
+		{
+			var collaborators = details?.Collaborators ?? [];
+			var current = FLP_Collaborators.Controls.OfType<AuthorControl>().Select(x => (x.Author?.Name, x.Tag as string));
+
+			if (!collaborators.Select(x => ((string?)x.Username, x.Title)).SequenceEqual(current))
+			{
+				FLP_Collaborators.SuspendDrawing();
+				FLP_Collaborators.Controls.Clear(true);
+
+				foreach (var collaborator in collaborators)
+				{
+					var control = new AuthorControl
+					{
+						Author = collaborator.ToUser(),
+						Role = GetCollaboratorTitle(collaborator.Title),
+						Tag = collaborator.Title,
+						Font = UI.Font(8.25F),
+						Margin = UI.Scale(new Padding(3)),
+					};
+
+					control.Click += Collaborator_Click;
+					FLP_Collaborators.Controls.Add(control);
+				}
+
+				FLP_Collaborators.ResumeDrawing();
+			}
+
+			TLP_Collaborators.Visible = collaborators.Length > 0;
+		}
+	}
+
+	private static string? GetCollaboratorTitle(string? title)
+	{
+		if (string.IsNullOrWhiteSpace(title))
+		{
+			return null;
+		}
+
+		// Known titles are translated (e.g. "co-owner" => CollaboratorTitle_CO_OWNER), anything else is shown as given
+		return LocaleHelper.GetGlobalText($"CollaboratorTitle_{title!.Replace('-', '_').Replace(' ', '_').ToUpperInvariant()}", out var translation) ? translation : title;
+	}
+
+	private void Collaborator_Click(object sender, EventArgs e)
+	{
+		if ((sender as AuthorControl)?.Author is IUser user)
+		{
+			App.Program.MainForm.PushPanel(new PC_UserPage(user));
+		}
+	}
+
+	private void B_AiPolicy_Click(object sender, EventArgs e)
+	{
+		PlatformUtil.OpenUrl((_workshopService as WorkshopService)?.GameData?.AiPolicyUrl);
+	}
+
 	protected override void LocaleChanged()
 	{
 		L_Info.Text = Locale.Info.One.ToUpper();
 		L_Requirements.Text = Locale.Dependency.Plural.ToUpper();
 		L_Tags.Text = LocaleSlickUI.Tags.One.ToUpper();
 		L_Links.Text = Locale.Links.One.ToUpper();
+		L_Visibility.Text = LocaleCS2.ModVisibility.One.ToUpper();
+		L_HiddenTitle.Text = LocaleCS2.HiddenModTitle;
+		L_HiddenInfo.Text = LocaleCS2.HiddenModInfo;
+		L_AiDisclosure.Text = LocaleCS2.SystemTagTypeAiDisclosure.One.ToUpper();
+		L_Collaborators.Text = LocaleCS2.Collaborators.Plural.ToUpper();
 		PB_DataLoading.Text = Locale.LoadingModData;
 	}
 
@@ -322,6 +504,19 @@ public partial class PC_PackagePageBase : PanelContent
 		L_Author.Font = UI.Font(9.5F);
 		PB_DataLoading.Padding = UI.Scale(new Padding(10));
 
+		TLP_Visibility.Padding = TLP_AiDisclosure.Padding = TLP_Collaborators.Padding =
+		TLP_Visibility.Margin = TLP_AiDisclosure.Margin = TLP_Collaborators.Margin = UI.Scale(new Padding(5));
+		L_Visibility.Font = L_AiDisclosure.Font = L_Collaborators.Font = UI.Font(7F, FontStyle.Bold);
+		L_Visibility.Margin = L_AiDisclosure.Margin = L_Collaborators.Margin = UI.Scale(new Padding(3));
+		L_HiddenTitle.Font = UI.Font(8.25F, FontStyle.Bold);
+		L_HiddenInfo.Font = L_DisclosureText.Font = UI.Font(8.25F);
+		B_AiPolicy.Font = UI.Font(7.5F);
+		L_HiddenTitle.Margin = L_HiddenInfo.Margin = L_DisclosureText.Margin = B_AiPolicy.Margin = UI.Scale(new Padding(3));
+
+		// Long text wraps within the side column
+		var textWidth = P_SideContainer.Width - UI.Scale(40);
+		L_HiddenTitle.MaximumSize = L_HiddenInfo.MaximumSize = L_DisclosureText.MaximumSize = new Size(textWidth, 0);
+
 		TLP_TopInfo.Height = UI.Scale(72);
 	}
 
@@ -331,6 +526,9 @@ public partial class PC_PackagePageBase : PanelContent
 
 		L_Info.ForeColor = L_Requirements.ForeColor = L_Tags.ForeColor = L_Links.ForeColor = design.LabelColor;
 		TLP_ModInfo.BackColor = TLP_ModRequirements.BackColor = TLP_Tags.BackColor = TLP_Links.BackColor = design.BackColor.Tint(Lum: design.IsDarkTheme ? 6 : -5);
+		L_Visibility.ForeColor = L_AiDisclosure.ForeColor = L_Collaborators.ForeColor = design.LabelColor;
+		L_HiddenTitle.ForeColor = L_HiddenInfo.ForeColor = L_DisclosureText.ForeColor = design.ForeColor;
+		TLP_Visibility.BackColor = TLP_AiDisclosure.BackColor = TLP_Collaborators.BackColor = design.BackColor.Tint(Lum: design.IsDarkTheme ? 6 : -5);
 	}
 
 	private void I_More_MouseClick(object sender, MouseEventArgs e)
@@ -446,16 +644,7 @@ public partial class PC_PackagePageBase : PanelContent
 
 		e.Cancel = true;
 
-		var regex = Regex.Match(e.Url.AbsoluteUri, @"mods\.paradoxplaza\.com/mods/(\d+)");
-
-		if (regex.Success)
-		{
-			ServiceCenter.Get<IAppInterfaceService>().OpenPackagePage(new GenericPackageIdentity(Defaults.WORKSHOP_SOURCE, regex.Groups[1].Value), false);
-		}
-		else
-		{
-			PlatformUtil.OpenUrl(e.Url.AbsoluteUri);
-		}
+		PlatformUtil.OpenContentLink(e.Url.AbsoluteUri);
 	}
 
 	private void FLP_Package_Links_SizeChanged(object sender, EventArgs e)

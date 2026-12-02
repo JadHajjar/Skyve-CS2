@@ -52,6 +52,9 @@ public class PdxModDetails : IInternalModDetails, IFullThumbnailObject
 		ServerTime = (mod.LatestModUpdate ?? Changelog.Max(x => x.ReleasedDate))?.ToUniversalTime() ?? default;
 		Images = mod.Screenshots?.ToArray(x => new ParadoxScreenshot(x.Image, Id, mod.Version, false));
 		Links = mod.ExternalLinks?.ToArray(x => new ParadoxLink(x));
+		Collaborators = mod.Collaborators?.Where(x => !string.IsNullOrWhiteSpace(x?.Username)).ToArray(x => new PdxCollaborator(x));
+		SystemTags = mod.SystemTags?.Where(x => x is not null).ToArray(x => new PdxSystemTag { Id = x.Id, DisplayName = x.DisplayName, Type = x.Type.ToString() });
+		Disclosure = string.IsNullOrWhiteSpace(mod.Disclosure) ? null : mod.Disclosure;
 		Timestamp = DateTime.Now;
 	}
 
@@ -84,6 +87,12 @@ public class PdxModDetails : IInternalModDetails, IFullThumbnailObject
 	public Dictionary<string, string> Tags { get; set; }
 	public ParadoxScreenshot[]? Images { get; set; }
 	public ParadoxLink[]? Links { get; set; }
+	public PdxCollaborator[]? Collaborators { get; set; }
+	public PdxSystemTag[]? SystemTags { get; set; }
+	/// <summary>
+	/// Plain text where the creator discloses e.g. AI use. Must be shown as plain text, never as markdown or HTML.
+	/// </summary>
+	public string? Disclosure { get; set; }
 	public string? SuggestedGameVersion { get; set; }
 	bool IPackage.IsLocal { get; }
 	ILocalPackageData? IPackage.LocalData { get; }

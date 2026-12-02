@@ -151,7 +151,23 @@ internal class PackageManager : IPackageManager
 	public void RemovePackage(IPackage package)
 	{
 		packages.Remove(package);
-		indexedPackages.Remove($"{package.Source}_{package.Id}");
+
+		// Other versions of the same mod share its key, the index then points to one of the remaining versions
+		var key = $"{package.Source}_{package.Id}";
+
+		if (indexedPackages.TryGetValue(key, out var indexedPackage) && indexedPackage == package)
+		{
+			var otherVersion = packages.Where(x => x.Source == package.Source && x.Id == package.Id).OrderBy(x => !x.IsLocal).FirstOrDefault();
+
+			if (otherVersion is null)
+			{
+				indexedPackages.Remove(key);
+			}
+			else
+			{
+				indexedPackages[key] = otherVersion;
+			}
+		}
 
 		if (package.IsCodeMod)
 		{

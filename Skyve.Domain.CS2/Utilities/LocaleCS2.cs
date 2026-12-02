@@ -38,6 +38,11 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation AddingDependencies => _instance.GetText("AddingDependencies");
 
 	/// <summary>
+	/// AI disclosure policy
+	/// </summary>
+	public static Translation AiDisclosurePolicy => _instance.GetText("AiDisclosurePolicy");
+
+	/// <summary>
 	/// <para>Playset</para>
 	/// <para>Plural: {0} playsets</para>
 	/// </summary>
@@ -89,6 +94,16 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation BackupStartingNow => _instance.GetText("BackupStartingNow");
 
 	/// <summary>
+	/// Run the benchmark
+	/// </summary>
+	public static Translation Benchmark => _instance.GetText("Benchmark");
+
+	/// <summary>
+	/// Launches directly into the game's benchmark once it has started up.
+	/// </summary>
+	public static Translation BenchmarkTip => _instance.GetText("Benchmark_Tip");
+
+	/// <summary>
 	/// You can't run Skyve from this folder.  Either run the app from your Programs list, or run the Skyve Setup from the mod's folder.
 	/// </summary>
 	public static Translation CantRunAppFromHere => _instance.GetText("CantRunAppFromHere");
@@ -107,6 +122,75 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	/// Cleaning up...
 	/// </summary>
 	public static Translation CleaningUp => _instance.GetText("CleaningUp");
+
+	/// <summary>
+	/// Cleaning up..
+	/// </summary>
+	public static Translation CleaningUpUnusedVersions => _instance.GetText("CleaningUpUnusedVersions");
+
+	/// <summary>
+	/// <para>Clean up old versions</para>
+	/// <para>Plural: Clean up old versions of {0} mods</para>
+	/// </summary>
+	public static Translation CleanUpOldVersions => _instance.GetText("CleanUpOldVersions");
+
+	/// <summary>
+	/// Some of your playsets couldn't be switched to the latest version, or some old versions couldn't be deleted. The versions still in use were kept.
+	/// </summary>
+	public static Translation CleanUpOldVersionsFailed => _instance.GetText("CleanUpOldVersionsFailed");
+
+	/// <summary>
+	/// <para>Your playsets that use an older version of '{1}' will be switched to always use its latest version.  Its older versions that none of your playsets use anymore are then deleted from your computer. Playsets you are subscribed to keep the version their creator picked.  Do you want to continue?</para>
+	/// <para>Plural: Your playsets that use an older version of these {0} mods will be switched to always use their latest version.  Their older versions that none of your playsets use anymore are then deleted from your computer. Playsets you are subscribed to keep the version their creator picked.  Do you want to continue?</para>
+	/// </summary>
+	public static Translation CleanUpOldVersionsInfo => _instance.GetText("CleanUpOldVersionsInfo");
+
+	/// <summary>
+	/// Clean up unused versions
+	/// </summary>
+	public static Translation CleanUpUnusedVersions => _instance.GetText("CleanUpUnusedVersions");
+
+	/// <summary>
+	/// <para>{0} mod version ({1}) isn't used by any of your playsets and will be deleted from your computer.  This runs the PDX Mods integrity check, which also downloads again any mod with missing or damaged files.  Do you want to continue?</para>
+	/// <para>Plural: {0} mod versions ({1}) aren't used by any of your playsets and will be deleted from your computer.  This runs the PDX Mods integrity check, which also downloads again any mod with missing or damaged files.  Do you want to continue?</para>
+	/// </summary>
+	public static Translation CleanUpUnusedVersionsInfo => _instance.GetText("CleanUpUnusedVersionsInfo");
+
+	/// <summary>
+	/// <para>Collaborator</para>
+	/// <para>Plural: Collaborators</para>
+	/// </summary>
+	public static Translation Collaborators => _instance.GetText("Collaborators");
+
+	/// <summary>
+	/// Co-owner
+	/// </summary>
+	public static Translation CollaboratorTitleCOOWNER => _instance.GetText("CollaboratorTitle_CO_OWNER");
+
+	/// <summary>
+	/// Collaborator
+	/// </summary>
+	public static Translation CollaboratorTitleCOLLABORATOR => _instance.GetText("CollaboratorTitle_COLLABORATOR");
+
+	/// <summary>
+	/// Editor
+	/// </summary>
+	public static Translation CollaboratorTitleEDITOR => _instance.GetText("CollaboratorTitle_EDITOR");
+
+	/// <summary>
+	/// Maintainer
+	/// </summary>
+	public static Translation CollaboratorTitleMAINTAINER => _instance.GetText("CollaboratorTitle_MAINTAINER");
+
+	/// <summary>
+	/// QA
+	/// </summary>
+	public static Translation CollaboratorTitleQA => _instance.GetText("CollaboratorTitle_QA");
+
+	/// <summary>
+	/// Translator
+	/// </summary>
+	public static Translation CollaboratorTitleTRANSLATOR => _instance.GetText("CollaboratorTitle_TRANSLATOR");
 
 	/// <summary>
 	/// Configuration in use by another client, you are currently managing mods another client: "{0}".
@@ -324,6 +408,16 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation FilterIncludedByDefaultTip => _instance.GetText("FilterIncludedByDefault_Tip");
 
 	/// <summary>
+	/// Follow latest playset version
+	/// </summary>
+	public static Translation FollowLatestVersion => _instance.GetText("FollowLatestVersion");
+
+	/// <summary>
+	/// When enabled, this playset moves to each new version as soon as it is published. When disabled, it stays on the current version.
+	/// </summary>
+	public static Translation FollowLatestVersionTip => _instance.GetText("FollowLatestVersion_Tip");
+
+	/// <summary>
 	/// Forum Page
 	/// </summary>
 	public static Translation ForumPage => _instance.GetText("ForumPage");
@@ -337,6 +431,16 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	/// Hidden
 	/// </summary>
 	public static Translation Hidden => _instance.GetText("Hidden");
+
+	/// <summary>
+	/// Only you can view this mod. It won't appear in search or browsing. Make your mod public when you're ready for players to see it.
+	/// </summary>
+	public static Translation HiddenModInfo => _instance.GetText("HiddenModInfo");
+
+	/// <summary>
+	/// This mod is hidden
+	/// </summary>
+	public static Translation HiddenModTitle => _instance.GetText("HiddenModTitle");
 
 	/// <summary>
 	/// Hide your profile in the main menu
@@ -420,6 +524,32 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation KeepModsDownloadedTip => _instance.GetText("KeepModsDownloaded_Tip");
 
 	/// <summary>
+	/// Can not be disabled while this playset is active.
+	/// </summary>
+	public static Translation KeepModsDownloadedActiveTip => _instance.GetText("KeepModsDownloadedActive_Tip");
+
+	/// <summary>
+	/// This will delete the files of mods in this playset that aren't used by other playsets with 'keep mods downloaded' enabled. Any removed mods will later need to be downloaded again in order to play with this playset.
+	/// </summary>
+	public static Translation KeepModsDownloadedDisableText => _instance.GetText("KeepModsDownloadedDisableText");
+
+	/// <summary>
+	/// Turn off 'keep mods downloaded'?
+	/// </summary>
+	public static Translation KeepModsDownloadedDisableTitle => _instance.GetText("KeepModsDownloadedDisableTitle");
+
+	/// <summary>
+	/// <para>This will download {0} mod that is currently not on your device.</para>
+	/// <para>Plural: This will download {0} mods that are currently not on your device.</para>
+	/// </summary>
+	public static Translation KeepModsDownloadedEnableText => _instance.GetText("KeepModsDownloadedEnableText");
+
+	/// <summary>
+	/// Turn on 'keep mods downloaded'?
+	/// </summary>
+	public static Translation KeepModsDownloadedEnableTitle => _instance.GetText("KeepModsDownloadedEnableTitle");
+
+	/// <summary>
 	/// Last settings backup was {0}
 	/// </summary>
 	public static Translation LastSettingsBackup => _instance.GetText("LastSettingsBackup");
@@ -488,6 +618,11 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation ModsYouAreAddingRequireDependencies => _instance.GetText("ModsYouAreAddingRequireDependencies");
 
 	/// <summary>
+	/// Visibility
+	/// </summary>
+	public static Translation ModVisibility => _instance.GetText("ModVisibility");
+
+	/// <summary>
 	/// New Cities: Skylines II Update
 	/// </summary>
 	public static Translation NewGameUpdate => _instance.GetText("NewGameUpdate");
@@ -506,6 +641,16 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	/// No available settings backup available
 	/// </summary>
 	public static Translation NoSettingsBackup => _instance.GetText("NoSettingsBackup");
+
+	/// <summary>
+	/// Skip splash screens
+	/// </summary>
+	public static Translation NoSplash => _instance.GetText("NoSplash");
+
+	/// <summary>
+	/// Skips the splash screens shown when the game starts up.
+	/// </summary>
+	public static Translation NoSplashTip => _instance.GetText("NoSplash_Tip");
 
 	/// <summary>
 	/// You're not logged in to Paradox, check your notifications for more information.
@@ -601,6 +746,267 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	/// This playset is already present in your list of playsets.
 	/// </summary>
 	public static Translation PlaysetAlreadyImported => _instance.GetText("PlaysetAlreadyImported");
+
+	/// <summary>
+	/// You have made changes to this playset since you last updated the public version.
+	/// </summary>
+	public static Translation PlaysetChangedSincePublish => _instance.GetText("PlaysetChangedSincePublish");
+
+	/// <summary>
+	/// Copy playset link
+	/// </summary>
+	public static Translation PlaysetCopyLink => _instance.GetText("PlaysetCopyLink");
+
+	/// <summary>
+	/// Delete version
+	/// </summary>
+	public static Translation PlaysetDeleteVersion => _instance.GetText("PlaysetDeleteVersion");
+
+	/// <summary>
+	/// Are you sure you want to delete version {1} of the playset "{0}"?
+	/// </summary>
+	public static Translation PlaysetDeleteVersionConfirm => _instance.GetText("PlaysetDeleteVersionConfirm");
+
+	/// <summary>
+	/// Duplicate playset
+	/// </summary>
+	public static Translation PlaysetDuplicate => _instance.GetText("PlaysetDuplicate");
+
+	/// <summary>
+	/// Create a copy of this playset with its mods, owned by you.
+	/// </summary>
+	public static Translation PlaysetDuplicateTip => _instance.GetText("PlaysetDuplicate_Tip");
+
+	/// <summary>
+	/// Duplicate
+	/// </summary>
+	public static Translation PlaysetDuplicateConfirm => _instance.GetText("PlaysetDuplicateConfirm");
+
+	/// <summary>
+	/// We couldn't duplicate this playset this time.
+	/// </summary>
+	public static Translation PlaysetDuplicateFailed => _instance.GetText("PlaysetDuplicateFailed");
+
+	/// <summary>
+	/// {0} - (Copy)
+	/// </summary>
+	public static Translation PlaysetDuplicateName => _instance.GetText("PlaysetDuplicateName");
+
+	/// <summary>
+	/// Latest
+	/// </summary>
+	public static Translation PlaysetFollowingLatest => _instance.GetText("PlaysetFollowingLatest");
+
+	/// <summary>
+	/// Created
+	/// </summary>
+	public static Translation PlaysetInfoCreated => _instance.GetText("PlaysetInfoCreated");
+
+	/// <summary>
+	/// ID
+	/// </summary>
+	public static Translation PlaysetInfoId => _instance.GetText("PlaysetInfoId");
+
+	/// <summary>
+	/// Latest version
+	/// </summary>
+	public static Translation PlaysetInfoLatestVersion => _instance.GetText("PlaysetInfoLatestVersion");
+
+	/// <summary>
+	/// Likes
+	/// </summary>
+	public static Translation PlaysetInfoLikes => _instance.GetText("PlaysetInfoLikes");
+
+	/// <summary>
+	/// No. of mods
+	/// </summary>
+	public static Translation PlaysetInfoModsCount => _instance.GetText("PlaysetInfoModsCount");
+
+	/// <summary>
+	/// Size of mods
+	/// </summary>
+	public static Translation PlaysetInfoModsSize => _instance.GetText("PlaysetInfoModsSize");
+
+	/// <summary>
+	/// Subscribed ver.
+	/// </summary>
+	public static Translation PlaysetInfoSubscribedVersion => _instance.GetText("PlaysetInfoSubscribedVersion");
+
+	/// <summary>
+	/// Subscribers
+	/// </summary>
+	public static Translation PlaysetInfoSubscribers => _instance.GetText("PlaysetInfoSubscribers");
+
+	/// <summary>
+	/// Last updated
+	/// </summary>
+	public static Translation PlaysetInfoUpdated => _instance.GetText("PlaysetInfoUpdated");
+
+	/// <summary>
+	/// latest
+	/// </summary>
+	public static Translation PlaysetLatestVersion => _instance.GetText("PlaysetLatestVersion");
+
+	/// <summary>
+	/// Like
+	/// </summary>
+	public static Translation PlaysetLike => _instance.GetText("PlaysetLike");
+
+	/// <summary>
+	/// Playset link copied
+	/// </summary>
+	public static Translation PlaysetLinkCopied => _instance.GetText("PlaysetLinkCopied");
+
+	/// <summary>
+	/// Not available while this playset is active.
+	/// </summary>
+	public static Translation PlaysetNotAvailableWhileActive => _instance.GetText("PlaysetNotAvailableWhileActive");
+
+	/// <summary>
+	/// Make public
+	/// </summary>
+	public static Translation PlaysetPublishConfirmNew => _instance.GetText("PlaysetPublishConfirmNew");
+
+	/// <summary>
+	/// Update version
+	/// </summary>
+	public static Translation PlaysetPublishConfirmNewVersion => _instance.GetText("PlaysetPublishConfirmNewVersion");
+
+	/// <summary>
+	/// Playset description
+	/// </summary>
+	public static Translation PlaysetPublishDescription => _instance.GetText("PlaysetPublishDescription");
+
+	/// <summary>
+	/// You are about to make this playset public. This will make it available for other players to view and subscribe to.
+	/// </summary>
+	public static Translation PlaysetPublishDisclaimer => _instance.GetText("PlaysetPublishDisclaimer");
+
+	/// <summary>
+	/// Your playset is now public and available for other players to subscribe to. Its link has been copied to your clipboard.
+	/// </summary>
+	public static Translation PlaysetPublishedText => _instance.GetText("PlaysetPublishedText");
+
+	/// <summary>
+	/// Playset shared
+	/// </summary>
+	public static Translation PlaysetPublishedTitle => _instance.GetText("PlaysetPublishedTitle");
+
+	/// <summary>
+	/// Add mods to this playset before making it public.
+	/// </summary>
+	public static Translation PlaysetPublishEmpty => _instance.GetText("PlaysetPublishEmpty");
+
+	/// <summary>
+	/// You need to be logged in to make this playset public.
+	/// </summary>
+	public static Translation PlaysetPublishLoggedOut => _instance.GetText("PlaysetPublishLoggedOut");
+
+	/// <summary>
+	/// Playset name
+	/// </summary>
+	public static Translation PlaysetPublishName => _instance.GetText("PlaysetPublishName");
+
+	/// <summary>
+	/// Make playset public
+	/// </summary>
+	public static Translation PlaysetPublishNew => _instance.GetText("PlaysetPublishNew");
+
+	/// <summary>
+	/// Update public version
+	/// </summary>
+	public static Translation PlaysetPublishNewVersion => _instance.GetText("PlaysetPublishNewVersion");
+
+	/// <summary>
+	/// There are no new changes to publish.
+	/// </summary>
+	public static Translation PlaysetPublishNoChanges => _instance.GetText("PlaysetPublishNoChanges");
+
+	/// <summary>
+	/// Successfully updated the public version of the playset.
+	/// </summary>
+	public static Translation PlaysetPublishUpdated => _instance.GetText("PlaysetPublishUpdated");
+
+	/// <summary>
+	/// Revert to this version
+	/// </summary>
+	public static Translation PlaysetRevertVersion => _instance.GetText("PlaysetRevertVersion");
+
+	/// <summary>
+	/// Are you sure you want to revert the playset "{0}"? This will replace the mods in your private playset with the mods in version {1}. This action cannot be undone.
+	/// </summary>
+	public static Translation PlaysetRevertVersionConfirm => _instance.GetText("PlaysetRevertVersionConfirm");
+
+	/// <summary>
+	/// Shared playset
+	/// </summary>
+	public static Translation PlaysetSharedTitle => _instance.GetText("PlaysetSharedTitle");
+
+	/// <summary>
+	/// Sharing
+	/// </summary>
+	public static Translation PlaysetSharingTitle => _instance.GetText("PlaysetSharingTitle");
+
+	/// <summary>
+	/// Subscribe
+	/// </summary>
+	public static Translation PlaysetSubscribe => _instance.GetText("PlaysetSubscribe");
+
+	/// <summary>
+	/// Subscribe to v{0}
+	/// </summary>
+	public static Translation PlaysetSubscribeToVersion => _instance.GetText("PlaysetSubscribeToVersion");
+
+	/// <summary>
+	/// Switch to this version
+	/// </summary>
+	public static Translation PlaysetSwitchVersion => _instance.GetText("PlaysetSwitchVersion");
+
+	/// <summary>
+	/// Are you sure you want to switch the playset "{0}" to version {1}? It will stay on that version until you turn on following the latest playset version.
+	/// </summary>
+	public static Translation PlaysetSwitchVersionConfirm => _instance.GetText("PlaysetSwitchVersionConfirm");
+
+	/// <summary>
+	/// Failed to update the playset's thumbnail. Make sure you are logged in and connected, then try again.
+	/// </summary>
+	public static Translation PlaysetThumbnailFailed => _instance.GetText("PlaysetThumbnailFailed");
+
+	/// <summary>
+	/// This playset has been banned and will no longer get updates. You can unsubscribe from it or duplicate it to make your own copy.
+	/// </summary>
+	public static Translation PlaysetUnavailableBanned => _instance.GetText("PlaysetUnavailableBanned");
+
+	/// <summary>
+	/// This playset was removed by its creator and will no longer get updates. You can unsubscribe from it or duplicate it to make your own copy.
+	/// </summary>
+	public static Translation PlaysetUnavailableRemoved => _instance.GetText("PlaysetUnavailableRemoved");
+
+	/// <summary>
+	/// Remove like
+	/// </summary>
+	public static Translation PlaysetUnlike => _instance.GetText("PlaysetUnlike");
+
+	/// <summary>
+	/// Unsubscribe
+	/// </summary>
+	public static Translation PlaysetUnsubscribe => _instance.GetText("PlaysetUnsubscribe");
+
+	/// <summary>
+	/// Are you sure you want to unsubscribe from the playset "{0}"?
+	/// </summary>
+	public static Translation PlaysetUnsubscribeConfirm => _instance.GetText("PlaysetUnsubscribeConfirm");
+
+	/// <summary>
+	/// Versions
+	/// </summary>
+	public static Translation PlaysetVersions => _instance.GetText("PlaysetVersions");
+
+	/// <summary>
+	/// <para>v{0} - {1} - {2} mod</para>
+	/// <para>Plural: v{0} - {1} - {2} mods</para>
+	/// </summary>
+	public static Translation PlaysetVersionText => _instance.GetText("PlaysetVersionText");
 
 	/// <summary>
 	/// Processing files...
@@ -743,6 +1149,16 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation StartCities => _instance.GetText("StartCities");
 
 	/// <summary>
+	/// Start the editor
+	/// </summary>
+	public static Translation StartEditor => _instance.GetText("StartEditor");
+
+	/// <summary>
+	/// Opens the editor directly once the game has started up.
+	/// </summary>
+	public static Translation StartEditorTip => _instance.GetText("StartEditor_Tip");
+
+	/// <summary>
 	/// You're about to launch the game with no active playset. This means that no mods will be enabled in the game.
 	/// </summary>
 	public static Translation StartingWithNoPlayset => _instance.GetText("StartingWithNoPlayset");
@@ -815,6 +1231,11 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	public static Translation SyncOngoingLaunchGame => _instance.GetText("SyncOngoingLaunchGame");
 
 	/// <summary>
+	/// AI disclosure
+	/// </summary>
+	public static Translation SystemTagTypeAiDisclosure => _instance.GetText("SystemTagType_AiDisclosure");
+
+	/// <summary>
 	/// Asset Pack
 	/// </summary>
 	public static Translation TagAssetPack => _instance.GetText("Tag_Asset Pack");
@@ -878,6 +1299,12 @@ public class LocaleCS2 : LocaleHelper, ILocale
 	/// New comments on '{0}'
 	/// </summary>
 	public static Translation UnreadComment => _instance.GetText("UnreadComment");
+
+	/// <summary>
+	/// <para>{0} mod version on your computer isn't used by any playset ({1}).</para>
+	/// <para>Plural: {0} mod versions on your computer aren't used by any playset ({1}).</para>
+	/// </summary>
+	public static Translation UnusedModVersions => _instance.GetText("UnusedModVersions");
 
 	/// <summary>
 	/// Un-Like this mod

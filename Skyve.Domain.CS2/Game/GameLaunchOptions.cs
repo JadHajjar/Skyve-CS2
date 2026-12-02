@@ -21,4 +21,7 @@ public struct GameLaunchOptions
 	public string LogLevel { get; set; }
 	public bool LogsToPlayerLog { get; set; }
 	public bool DisableBurstCompile { get; set; }
+	public bool NoSplash { get; set; }
+	public bool StartEditor { get; set; }
+	public bool Benchmark { get; set; }
 }

@@ -140,6 +140,8 @@ internal static class Program
 				SetProcessDPIAware();
 			}
 
+			App.Utilities.PlatformUtil.InAppLinkHandler = InAppLinkHandler.TryOpen;
+
 			Application.Run(SystemsProgram.MainForm = App.Program.MainForm = new MainForm());
 		}
 		catch (Exception ex)

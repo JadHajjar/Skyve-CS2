@@ -60,8 +60,9 @@ internal class PlaysetManager : IPlaysetManager
 	private readonly ICompatibilityManager _compatibilityManager;
 	private readonly SaveHandler _saveHandler;
 	private readonly INotifier _notifier;
+	private readonly IServiceProvider _serviceProvider;
 
-	public PlaysetManager(ILogger logger, ILocationService locationManager, ISettings settings, IPackageManager packageManager, INotifier notifier, IPackageUtil packageUtil, IWorkshopService workshopService, ICompatibilityManager compatibilityManager, SaveHandler saveHandler)
+	public PlaysetManager(ILogger logger, ILocationService locationManager, ISettings settings, IPackageManager packageManager, INotifier notifier, IPackageUtil packageUtil, IWorkshopService workshopService, ICompatibilityManager compatibilityManager, SaveHandler saveHandler, IServiceProvider serviceProvider)
 	{
 		_logger = logger;
 		_locationManager = locationManager;
@@ -71,6 +72,7 @@ internal class PlaysetManager : IPlaysetManager
 		_packageUtil = packageUtil;
 		_compatibilityManager = compatibilityManager;
 		_saveHandler = saveHandler;
+		_serviceProvider = serviceProvider;
 		_workshopService = (workshopService as WorkshopService)!;
 
 		_notifier.AutoSaveRequested += OnAutoSave;
@@ -158,7 +160,9 @@ internal class PlaysetManager : IPlaysetManager
 	{
 		if (playset.Ownership == PlaysetOwnership.Other && playset.OnlineInfo is not null)
 		{
-			var result = await _workshopService.SubscribeToPlayset(playset.Id, playset.OnlineInfo.Version);
+			// Viewing the latest version follows each new version, an older version stays pinned
+			var version = playset.OnlineInfo.Version == playset.OnlineInfo.LatestPublicVersion ? null : playset.OnlineInfo.Version;
+			var result = await _workshopService.SubscribeToPlayset(playset.Id, version);
 
 			if (!result)
 				return;
@@ -210,6 +214,8 @@ internal class PlaysetManager : IPlaysetManager
 				if (playset is not null)
 				{
 					playset.Playset = item;
+
+					ApplyUploadedCover(playset, item);
 
 					customPlaysets.Add(playset);
 				}
@@ -359,7 +365,27 @@ internal class PlaysetManager : IPlaysetManager
 
 		var customPlayset = GetCustomPlayset(newPlayset) as ExtendedPlayset;
 
-		customPlayset!.BannerBytes = playset.GeneralData?.BannerBytes ?? customPlayset!.BannerBytes;
+		if (playset.GeneralData?.BannerBytes is { Length: > 0 } bannerBytes)
+		{
+			// The imported banner becomes the playset's cover
+			var bannerPath = CrossIO.GetTempFileName() + ".png";
+
+			try
+			{
+				File.WriteAllBytes(bannerPath, bannerBytes);
+
+				await SetPlaysetThumbnail(newPlayset, bannerPath);
+			}
+			catch (Exception ex)
+			{
+				_logger.Exception(ex, "Failed to set the imported playset's thumbnail");
+			}
+			finally
+			{
+				CrossIO.DeleteFile(bannerPath);
+			}
+		}
+
 		customPlayset!.Color = playset.GeneralData?.Color ?? customPlayset!.Color;
 		customPlayset!.Usage = playset.GeneralData?.Usage ?? customPlayset!.Usage;
 
@@ -458,9 +484,37 @@ internal class PlaysetManager : IPlaysetManager
 		}
 	}
 
-	public async Task<IPlayset?> ClonePlayset(IPlayset playset)
+	public async Task<IPlayset?> ClonePlayset(IPlayset playset, string? name = null, string? description = null, string? version = null)
 	{
-		return await _workshopService.ClonePlayset(playset.Id!);
+		var clone = await _workshopService.ClonePlayset(playset.Id!, name, description, version);
+
+		if (clone is null)
+		{
+			return null;
+		}
+
+		_playsets[clone.Id!] = clone;
+
+		// The copy keeps the playset's Skyve settings, like its color, usage and launch settings
+		var source = GetCustomPlayset(playset);
+		var customPlayset = GetCustomPlayset(clone);
+
+		customPlayset.DateCreated = DateTime.Now;
+		customPlayset.DateUsed = DateTime.Now;
+
+		if (source is Skyve.Domain.CS2.Content.ExtendedPlayset sourceSettings && customPlayset is Skyve.Domain.CS2.Content.ExtendedPlayset cloneSettings)
+		{
+			cloneSettings.Usage = sourceSettings.Usage;
+			cloneSettings.Color = sourceSettings.Color;
+			cloneSettings.NoBanner = sourceSettings.NoBanner;
+			cloneSettings.LaunchSettings = sourceSettings.LaunchSettings;
+		}
+
+		Save(customPlayset);
+
+		_notifier.OnPlaysetUpdated();
+
+		return clone;
 	}
 
 	public IPlayset? GetPlayset(string id)
@@ -530,7 +584,7 @@ internal class PlaysetManager : IPlaysetManager
 			{
 				Id = playset.Id,
 				Name = playset.Name,
-				BannerBytes = customPlayset?.BannerBytes,
+				BannerBytes = sharing ? GetThumbnailBytes(playset) : null,
 				Color = customPlayset?.Color,
 				Usage = customPlayset?.Usage
 			},
@@ -557,9 +611,162 @@ internal class PlaysetManager : IPlaysetManager
 		return _workshopService.SharePlayset(playset.Id!, name, description);
 	}
 
-	public Task<bool> SetPlaysetThumbnail(IPlayset playset, string selectedPath)
+	private static byte[]? GetThumbnailBytes(IPlayset playset)
 	{
-		return _workshopService.SetPlaysetThumbnail(playset, selectedPath);
+		try
+		{
+			var thumbnail = playset.GetThumbnail();
+
+			if (thumbnail is null)
+			{
+				return null;
+			}
+
+			using var stream = new MemoryStream();
+
+			thumbnail.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+
+			return stream.ToArray();
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
+	/// Sets the playset's cover through the SDK.
+	/// The new cover is shown right away from a local copy, since the backend takes a while before it returns it,
+	/// and is reverted if the SDK fails to set it.
+	/// </summary>
+	public async Task<bool> SetPlaysetThumbnail(IPlayset playset, string selectedPath)
+	{
+		if (playset.Id is null || !CrossIO.FileExists(selectedPath) || GetCustomPlayset(playset) is not ExtendedPlayset customPlayset)
+		{
+			return false;
+		}
+
+		var previousCover = (GetPdxPlaysets(playset).FirstOrDefault())?.ThumbnailUrl;
+		var previousUploadedCover = customPlayset.UploadedCover;
+		var previousReplacedCover = customPlayset.ReplacedCover;
+		string coverPath;
+
+		try
+		{
+			var folder = CrossIO.Combine(_locationManager.SkyveDataPath, "PlaysetCovers");
+
+			Directory.CreateDirectory(folder);
+
+			coverPath = CrossIO.Combine(folder, $"{playset.Id}_{DateTime.Now.Ticks}{Path.GetExtension(selectedPath)}");
+
+			File.Copy(selectedPath, coverPath, true);
+		}
+		catch (Exception ex)
+		{
+			_logger.Exception(ex, "Failed to copy the playset's new thumbnail");
+
+			return false;
+		}
+
+		// Show the new cover right away, the online cover being replaced is kept to know when the backend returns the new one
+		customPlayset.UploadedCover = coverPath;
+		customPlayset.ReplacedCover = previousUploadedCover is null ? previousCover : previousReplacedCover;
+
+		SetCover(playset, coverPath);
+		Save(customPlayset);
+		_notifier.OnPlaysetUpdated();
+
+		bool success;
+
+		try
+		{
+			success = await _workshopService.SetPlaysetThumbnail(playset, coverPath);
+		}
+		catch (Exception ex)
+		{
+			_logger.Exception(ex, "Failed to set the playset's thumbnail");
+
+			success = false;
+		}
+
+		if (!success)
+		{
+			// Undo the local cover
+			customPlayset.UploadedCover = previousUploadedCover;
+			customPlayset.ReplacedCover = previousReplacedCover;
+
+			SetCover(playset, previousCover);
+			Save(customPlayset);
+			CrossIO.DeleteFile(coverPath);
+			_notifier.OnPlaysetUpdated();
+
+			return false;
+		}
+
+		if (previousUploadedCover is not null && previousUploadedCover != coverPath)
+		{
+			CrossIO.DeleteFile(previousUploadedCover);
+		}
+
+		return true;
+	}
+
+	private List<Skyve.Domain.CS2.Content.Playset> GetPdxPlaysets(IPlayset playset)
+	{
+		var list = new List<Skyve.Domain.CS2.Content.Playset>();
+
+		if (playset is Skyve.Domain.CS2.Content.Playset pdxPlayset)
+		{
+			list.Add(pdxPlayset);
+		}
+
+		lock (_playsets)
+		{
+			if (playset.Id is not null && _playsets.TryGetValue(playset.Id, out var cachedPlayset) && cachedPlayset != playset && cachedPlayset is Skyve.Domain.CS2.Content.Playset cachedPdxPlayset)
+			{
+				list.Add(cachedPdxPlayset);
+			}
+		}
+
+		return list;
+	}
+
+	private void SetCover(IPlayset playset, string? cover)
+	{
+		foreach (var pdxPlayset in GetPdxPlaysets(playset))
+		{
+			pdxPlayset.ThumbnailUrl = cover;
+		}
+	}
+
+	/// <summary>
+	/// Playsets are reloaded from the SDK, which keeps returning the old cover for a while after a new one is uploaded,
+	/// so the local copy of the uploaded cover is used until the SDK returns a different cover.
+	/// </summary>
+	private void ApplyUploadedCover(ExtendedPlayset customPlayset, IPlayset playset)
+	{
+		if (string.IsNullOrEmpty(customPlayset.UploadedCover) || playset is not Skyve.Domain.CS2.Content.Playset pdxPlayset)
+		{
+			return;
+		}
+
+		var sdkCover = pdxPlayset.ThumbnailUrl;
+		var backendUpdated = Skyve.Domain.CS2.Content.Playset.IsWebUrl(sdkCover) && sdkCover != customPlayset.ReplacedCover;
+
+		if (backendUpdated || !CrossIO.FileExists(customPlayset.UploadedCover))
+		{
+			// The backend returns the new cover, the local copy is no longer needed
+			CrossIO.DeleteFile(customPlayset.UploadedCover);
+
+			customPlayset.UploadedCover = null;
+			customPlayset.ReplacedCover = null;
+
+			Save(customPlayset);
+		}
+		else
+		{
+			pdxPlayset.ThumbnailUrl = customPlayset.UploadedCover;
+		}
 	}
 
 	public async Task<bool> SetKeepModsDownloaded(IPlayset playset, bool keepModsDownloaded)
@@ -592,27 +799,229 @@ internal class PlaysetManager : IPlaysetManager
 		return true;
 	}
 
-	public async Task MigratePlaysetThumbnails()
+	/// <summary>
+	/// Makes every playset the user owns that pins one of the mods to an older version follow the mod's latest version instead,
+	/// then deletes the installed versions of the mods that no playset uses anymore.
+	/// Playsets the user is subscribed to are managed by their creator, so the versions they use are kept.
+	/// </summary>
+	public async Task<bool> CleanUpOldModVersions(IEnumerable<IPackageIdentity> packages)
 	{
-		foreach (var playset in _customPlaysets.Where(x => x.Value.IsCustomThumbnailSet))
+		var latestVersions = packages
+			.Where(x => !x.IsLocal())
+			.GroupBy(x => x.Id)
+			.ToDictionary(x => x.Key, x => x.Select(GetLatestVersion).FirstOrDefault(v => !string.IsNullOrEmpty(v)));
+
+		if (latestVersions.Count == 0)
 		{
-			var thumbnail = playset.Value.GetThumbnail();
+			return false;
+		}
 
-			if (thumbnail is null)
-				continue;
+		var success = true;
+		var usedVersions = latestVersions.ToDictionary(x => x.Key, x => new HashSet<string>());
 
-			var path = CrossIO.GetTempFileName() + ".png";
-			thumbnail.Save(path);
-
-			var result = await _workshopService.SetPlaysetThumbnail(_playsets[playset.Key], path);
-
-			if (result)
+		foreach (var playset in Playsets.ToList())
+		{
+			if (playset.Id is null)
 			{
-				playset.Value.SetThumbnail(null);
-				Save(playset.Value);
+				continue;
 			}
 
-			File.Delete(path);
+			var mods = (await GetPlaysetContents(playset, false)).Where(x => latestVersions.ContainsKey(x.Id)).ToList();
+			var isOwned = playset.Ownership is PlaysetOwnership.OwnedByCurrentUser or PlaysetOwnership.LocalOnly or PlaysetOwnership.OwnedWhileLoggedOut;
+			var lockedMods = isOwned ? mods.Where(x => x.IsVersionLocked && x.Version != latestVersions[x.Id]).ToList() : [];
+
+			if (lockedMods.Count > 0)
+			{
+				_logger.Info($"[Cleanup] Following the latest version of {lockedMods.Count} mod(s) in the playset '{playset.Name}'");
+
+				var pinnedVersions = lockedMods.ToDictionary(x => x, x => x.Version);
+
+				// Subscribing without a version follows the mod's latest version
+				lockedMods.ForEach(x => x.Version = null);
+
+				if (await _workshopService.SubscribeBulk(lockedMods, playset.Id))
+				{
+					lockedMods.ForEach(x => x.IsVersionLocked = false);
+				}
+				else
+				{
+					success = false;
+
+					// The playset still uses its pinned versions, so they are kept
+					foreach (var item in pinnedVersions)
+					{
+						item.Key.Version = item.Value;
+					}
+				}
+			}
+
+			// The versions still pinned, by playsets the user is subscribed to or that failed to update, are kept
+			foreach (var mod in mods.Where(x => x.IsVersionLocked && !string.IsNullOrEmpty(x.Version)))
+			{
+				usedVersions[mod.Id].Add(mod.Version!);
+			}
 		}
+
+		// Every installed version that isn't the latest or still used by a playset is deleted, removing it from the
+		// package manager raises the content events so it disappears from the lists right away
+		var oldVersions = _packageManager.Packages
+			.Where(x => !x.IsLocal
+				&& x.LocalData is not null
+				&& !string.IsNullOrEmpty(x.Version)
+				&& latestVersions.TryGetValue(x.Id, out var latestVersion)
+				&& !string.IsNullOrEmpty(latestVersion)
+				&& x.Version != latestVersion
+				&& !usedVersions[x.Id].Contains(x.Version!))
+			.ToList();
+
+		foreach (var package in oldVersions)
+		{
+			_logger.Info($"[Cleanup] Deleting version {package.Version} of '{package.Name}' from: {package.LocalData!.Folder}");
+
+			_packageManager.DeleteAll(package.LocalData.Folder);
+
+			if (Directory.Exists(package.LocalData.Folder))
+			{
+				success = false;
+			}
+		}
+
+		_notifier.OnRefreshUI(true);
+
+		return success;
+	}
+
+	/// <summary>
+	/// The installed PDX mod versions that no playset uses, which the SDK's integrity check removes from disk.
+	/// Like the SDK, a version is used when a playset that keeps its mods downloaded uses it, either pinned to it
+	/// or following the mod's latest version. The active playset's mods are always considered used.
+	/// </summary>
+	public async Task<List<IPackage>> GetUnusedModVersions()
+	{
+		var installedMods = _packageManager.Packages
+			.OfType<LocalPdxPackage>()
+			.Where(x => x.LocalData is not null && !string.IsNullOrEmpty(x.Version))
+			.ToList();
+
+		if (installedMods.Count == 0)
+		{
+			return [];
+		}
+
+		var latestVersions = installedMods
+			.GroupBy(x => x.Id)
+			.ToDictionary(x => x.Key, x => x.Select(GetLatestVersion).FirstOrDefault(v => !string.IsNullOrEmpty(v)));
+		var usedVersions = new HashSet<string>();
+		var activePlaysetId = CurrentPlayset?.Id;
+
+		foreach (var playset in Playsets.ToList())
+		{
+			if (playset.Id is null || (!playset.KeepModsDownloaded && playset.Id != activePlaysetId))
+			{
+				continue;
+			}
+
+			foreach (var mod in await GetPlaysetContents(playset, false))
+			{
+				var version = mod.IsVersionLocked ? mod.Version : latestVersions.TryGet(mod.Id) ?? mod.Version;
+
+				if (!string.IsNullOrEmpty(version))
+				{
+					usedVersions.Add($"{mod.Id}_{version}");
+				}
+			}
+		}
+
+		return installedMods.Where(x => !usedVersions.Contains($"{x.Id}_{x.Version}")).ToList<IPackage>();
+	}
+
+	/// <summary>
+	/// Removes the installed mod versions that no playset uses with the SDK's integrity check, then removes the ones
+	/// the SDK deleted from the package manager, which raises the content events so they disappear from the lists.
+	/// Returns the number of versions removed.
+	/// </summary>
+	public async Task<int> RemoveUnusedModVersions()
+	{
+		var unusedVersions = await GetUnusedModVersions();
+
+		_logger.Info($"[Cleanup] Verifying the integrity of PDX mods, {unusedVersions.Count} unused mod version(s) found");
+
+		await _workshopService.VerifyIntegrity();
+
+		// The SDK removes the mods in its download queue, which keeps running after the integrity check returns
+		var subscriptionsManager = _serviceProvider.GetService(typeof(ISubscriptionsManager)) as ISubscriptionsManager;
+		var timeout = DateTime.Now.AddMinutes(2);
+
+		do
+		{
+			await Task.Delay(500);
+		}
+		while (subscriptionsManager?.IsRunning == true && DateTime.Now < timeout);
+
+		var removed = 0;
+
+		foreach (var package in unusedVersions)
+		{
+			if (package.LocalData is not null && !Directory.Exists(package.LocalData.Folder))
+			{
+				_packageManager.RemovePackage(package);
+
+				removed++;
+			}
+		}
+
+		_logger.Info($"[Cleanup] Removed {removed} unused mod version(s)");
+
+		_notifier.OnRefreshUI(true);
+
+		return removed;
+	}
+
+	private static string? GetLatestVersion(IPackageIdentity package)
+	{
+		var latestVersion = package.GetWorkshopInfo()?.LatestVersion;
+
+		return string.IsNullOrEmpty(latestVersion) ? (package as LocalPdxPackage)?.LatestVersion : latestVersion;
+	}
+
+	/// <summary>
+	/// For subscribed playsets: follows each new published version of the playset, or pins it to its current version.
+	/// </summary>
+	public async Task<bool> SetFollowLatestVersion(IPlayset playset, bool followLatestVersion)
+	{
+		if (playset?.Id is null || playset.Ownership is not (PlaysetOwnership.SubscribedByCurrentUser or PlaysetOwnership.SubscribedWhileLoggedOut))
+		{
+			return false;
+		}
+
+		// Subscribing without a version follows the latest one, like the in-game mods UI
+		var version = followLatestVersion ? null : playset.PreferredVersion ?? playset.Version;
+
+		if (!followLatestVersion && string.IsNullOrEmpty(version))
+		{
+			return false;
+		}
+
+		if (!await _workshopService.SubscribeToPlayset(playset.Id, version))
+		{
+			return false;
+		}
+
+		if (playset is Playset playset_)
+		{
+			playset_.PreferredVersion = version;
+		}
+
+		lock (_playsets)
+		{
+			if (_playsets.TryGet(playset.Id) is Playset cachedPlayset)
+			{
+				cachedPlayset.PreferredVersion = version;
+			}
+		}
+
+		_notifier.OnPlaysetUpdated();
+
+		return true;
 	}
 }

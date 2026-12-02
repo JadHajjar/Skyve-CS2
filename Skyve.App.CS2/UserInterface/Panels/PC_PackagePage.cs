@@ -189,16 +189,7 @@ public partial class PC_PackagePage : PC_PackagePageBase
 
 		e.Cancel = true;
 
-		var regex = Regex.Match(e.Url.AbsoluteUri, @"mods\.paradoxplaza\.com/mods/(\d+)");
-
-		if (regex.Success)
-		{
-			ServiceCenter.Get<IAppInterfaceService>().OpenPackagePage(new PdxModIdentityPackage(regex.Groups[1].Value), false);
-		}
-		else
-		{
-			PlatformUtil.OpenUrl(e.Url.AbsoluteUri);
-		}
+		PlatformUtil.OpenContentLink(e.Url.AbsoluteUri);
 	}
 
 	private async void T_References_TabSelected(object sender, EventArgs e)

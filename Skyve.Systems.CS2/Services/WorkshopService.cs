@@ -433,6 +433,33 @@ public class WorkshopService : IWorkshopService
 		return _modProcessor.IsQueued($"{identity.Id}_{identity.Version}");
 	}
 
+	/// <summary>
+	/// Gets the mod's details from PDX Mods directly, skipping the SDK's local cache.
+	/// The local cache is filled from the subscribed mods list, which does not include everything
+	/// (e.g. collaborators and the AI disclosure), so pages showing those need the online details.
+	/// </summary>
+	public async Task<PdxModDetails?> GetOnlineInfoAsync(string id, string? version = null)
+	{
+		if (Context is null || !int.TryParse(id, out var modId) || modId <= 0 || _dlcManager.TryGetDlc((ulong)modId, true) is not null)
+		{
+			return null;
+		}
+
+		var platform = CrossIO.CurrentPlatform switch { Platform.MacOSX => ModPlatform.MacOS, Platform.Linux => ModPlatform.Linux, _ => ModPlatform.Windows };
+		var result = await Context.Mods.GetDetails(id, version.IfEmpty(null), platform);
+
+		if (!result.Success || result.Mod is null)
+		{
+			return null;
+		}
+
+		return new PdxModDetails(result.Mod)
+		{
+			Requirements = result.Mod.Dependencies?.Where(x => x.Type is not DependencyType.Dlc).ToArray(x => new PdxModsRequirement(x)) ?? [],
+			DlcRequirements = result.Mod.Dependencies?.Where(x => x.Type is DependencyType.Dlc && x.DisplayName != "Beach Properties").ToArray(x => new PdxModsDlcRequirement(_dlcManager.TryGetDlc(x.DisplayName)!)) ?? []
+		};
+	}
+
 	internal async Task<PdxModDetails?> GetInfoAsync(string id)
 	{
 		var rgx = _modIdRegex.Match(id);
@@ -517,7 +544,7 @@ public class WorkshopService : IWorkshopService
 		return await GetInfoAsync(identity) as IPackage ?? new PdxModIdentityPackage(identity);
 	}
 
-	public async Task<(IEnumerable<IWorkshopInfo> Mods, int TotalCount)> GetWorkshopItemsByUserAsync(object userId, WorkshopQuerySorting sorting = WorkshopQuerySorting.DateCreated, string? query = null, string[]? requiredTags = null, bool all = false, int? limit = null, int? page = null)
+	public async Task<(IEnumerable<IWorkshopInfo> Mods, int TotalCount)> GetWorkshopItemsByUserAsync(object userId, WorkshopQuerySorting sorting = WorkshopQuerySorting.DateCreated, string? query = null, string[]? requiredTags = null, bool all = false, int? limit = null, int? page = null, string[]? excludedTags = null, bool includeCreditedMods = true, WorkshopFeed feed = WorkshopFeed.All)
 	{
 		if (Context is null)
 		{
@@ -526,7 +553,7 @@ public class WorkshopService : IWorkshopService
 
 		if (all)
 		{
-			return await GetAllFilesAsync(sorting, query, requiredTags, userId);
+			return await GetAllFilesAsync(sorting, query, requiredTags, userId, excludedTags, includeCreditedMods, feed);
 		}
 
 		var result = await Context.Mods.Search(new SearchData
@@ -535,6 +562,9 @@ public class WorkshopService : IWorkshopService
 			SortBy = GetPdxSorting(sorting),
 			SearchQuery = query,
 			Tags = requiredTags?.ToList(),
+			ExcludedTags = excludedTags?.ToList(),
+			IncludeCreditedMods = includeCreditedMods,
+			OnlyModsByFollowedCreators = GetOnlyFollowedCreators(feed),
 			OrderBy = GetPdxOrder(sorting),
 			Page = page,
 			PageSize = limit ?? 100
@@ -545,7 +575,7 @@ public class WorkshopService : IWorkshopService
 		return (result.Success ? result.Mods?.ToList(x => new PdxPackage(x)) ?? [] : (IEnumerable<IWorkshopInfo>)[], result.TotalCount);
 	}
 
-	public async Task<(IEnumerable<IWorkshopInfo> Mods, int TotalCount)> QueryFilesAsync(WorkshopQuerySorting sorting, WorkshopSearchTime searchTime = WorkshopSearchTime.AllTime, string? query = null, string[]? requiredTags = null, bool all = false, int? limit = null, int? page = null)
+	public async Task<(IEnumerable<IWorkshopInfo> Mods, int TotalCount)> QueryFilesAsync(WorkshopQuerySorting sorting, WorkshopSearchTime searchTime = WorkshopSearchTime.AllTime, string? query = null, string[]? requiredTags = null, bool all = false, int? limit = null, int? page = null, string[]? excludedTags = null, WorkshopFeed feed = WorkshopFeed.All, bool includeCreditedMods = true)
 	{
 		if (Context is null)
 		{
@@ -554,7 +584,7 @@ public class WorkshopService : IWorkshopService
 
 		if (all)
 		{
-			return await GetAllFilesAsync(sorting, query, requiredTags);
+			return await GetAllFilesAsync(sorting, query, requiredTags, excludedTags: excludedTags, includeCreditedMods: includeCreditedMods, feed: feed);
 		}
 
 		var result = await Context.Mods.Search(new SearchData
@@ -562,6 +592,9 @@ public class WorkshopService : IWorkshopService
 			SortBy = GetPdxSorting(sorting),
 			SearchQuery = query?.Length > 128 ? query.Substring(0, 128) : query,
 			Tags = requiredTags?.ToList(),
+			ExcludedTags = excludedTags?.ToList(),
+			OnlyModsByFollowedCreators = GetOnlyFollowedCreators(feed),
+			IncludeCreditedMods = GetOnlyFollowedCreators(feed) is true ? includeCreditedMods : null,
 			Time = sorting == WorkshopQuerySorting.Best ? (SearchTime)(int)searchTime : null,
 			OrderBy = GetPdxOrder(sorting),
 			Page = page,
@@ -573,7 +606,13 @@ public class WorkshopService : IWorkshopService
 		return (result.Success ? result.Mods?.ToList(x => new PdxPackage(x)) ?? [] : (IEnumerable<IWorkshopInfo>)[], result.TotalCount);
 	}
 
-	public async Task<(IEnumerable<IWorkshopInfo> Mods, int TotalCount)> GetAllFilesAsync(WorkshopQuerySorting sorting, string? query = null, string[]? requiredTags = null, object? userId = null)
+	private bool? GetOnlyFollowedCreators(WorkshopFeed feed)
+	{
+		// Followed creators belong to the logged in user, the search is left unfiltered otherwise
+		return feed is WorkshopFeed.FollowedCreators && IsLoggedIn ? true : null;
+	}
+
+	public async Task<(IEnumerable<IWorkshopInfo> Mods, int TotalCount)> GetAllFilesAsync(WorkshopQuerySorting sorting, string? query = null, string[]? requiredTags = null, object? userId = null, string[]? excludedTags = null, bool includeCreditedMods = true, WorkshopFeed feed = WorkshopFeed.All)
 	{
 		if (Context is null)
 		{
@@ -590,6 +629,9 @@ public class WorkshopService : IWorkshopService
 				SortBy = GetPdxSorting(sorting),
 				SearchQuery = query,
 				Tags = requiredTags?.ToList(),
+				ExcludedTags = excludedTags?.ToList(),
+				IncludeCreditedMods = userId is not null || GetOnlyFollowedCreators(feed) is true ? includeCreditedMods : null,
+				OnlyModsByFollowedCreators = GetOnlyFollowedCreators(feed),
 				OrderBy = GetPdxOrder(sorting),
 				Page = page,
 				PageSize = 100
@@ -627,7 +669,79 @@ public class WorkshopService : IWorkshopService
 
 		var gameData = await ProcessResult(GameData);
 
-		return cachedTags = gameData.Filters?.Tags?.Where(x => x?.Hidden == false).OrderBy(x => x.Order).ToList(x => GetNestedTag(x, 0)) ?? [];
+		var tags = gameData.Filters?.Tags?.Where(x => x?.Hidden == false).OrderBy(x => x.Order).ToList(x => GetNestedTag(x, 0)) ?? [];
+
+		tags.AddRange(GetSystemTagGroups(gameData.Filters?.SystemTags));
+
+		return cachedTags = tags;
+	}
+
+	/// <summary>
+	/// System tags (e.g. AI disclosure) are listed after the regular tags, under one non-selectable group per system tag type, like the in-game mods UI.
+	/// </summary>
+	private IEnumerable<IWorkshopTag> GetSystemTagGroups(List<ModTagNode>? systemTags)
+	{
+		if (systemTags is null)
+		{
+			yield break;
+		}
+
+		var flattened = Flatten(systemTags).Where(x => x is not null && !x.Hidden && x.SystemType is not null and not ModSystemTagType.Unknown).ToList();
+
+		foreach (var group in flattened.GroupBy(x => x.SystemType!.Value))
+		{
+			var children = group
+				.Where(x => x.FilterType is not ModTagFilterType.None)
+				.OrderBy(x => x.Order)
+				.ToArray(x => (IWorkshopTag)new TagItem(Skyve.Domain.CS2.Enums.TagSource.Workshop, x.TagName, x.DisplayName)
+				{
+					UsageCount = x.UsageCount,
+					IsSelectable = x.Selectable,
+					Order = x.Order,
+					Depth = 1,
+					FilterMode = GetFilterMode(x.FilterType),
+				});
+
+			if (children.Length == 0)
+			{
+				continue;
+			}
+
+			yield return new TagItem(Skyve.Domain.CS2.Enums.TagSource.Workshop, $"systemType:{group.Key}", LocaleHelper.GetGlobalText($"SystemTagType_{group.Key}").One)
+			{
+				IsSelectable = false,
+				FilterMode = TagFilterMode.None,
+				Order = int.MaxValue,
+				Children = children
+			};
+		}
+
+		static IEnumerable<ModTagNode> Flatten(IEnumerable<ModTagNode> nodes)
+		{
+			foreach (var node in nodes)
+			{
+				yield return node;
+
+				if (node?.Children is not null)
+				{
+					foreach (var child in Flatten(node.Children))
+					{
+						yield return child;
+					}
+				}
+			}
+		}
+	}
+
+	private static TagFilterMode GetFilterMode(ModTagFilterType filterType)
+	{
+		return filterType switch
+		{
+			ModTagFilterType.Include => TagFilterMode.IncludeOnly,
+			ModTagFilterType.Exclude => TagFilterMode.ExcludeOnly,
+			ModTagFilterType.None => TagFilterMode.None,
+			_ => TagFilterMode.All,
+		};
 	}
 
 	private IWorkshopTag GetNestedTag(ModTagNode tag, int depth)
@@ -635,9 +749,10 @@ public class WorkshopService : IWorkshopService
 		return new TagItem(Skyve.Domain.CS2.Enums.TagSource.Workshop, tag.TagName, tag.DisplayName)
 		{
 			UsageCount = tag.UsageCount,
-			IsSelectable = tag.Selectable,
+			IsSelectable = tag.Selectable && tag.FilterType is not ModTagFilterType.None,
 			Order = tag.Order,
 			Depth = depth,
+			FilterMode = GetFilterMode(tag.FilterType),
 			Children = tag.Children?.Where(x => x?.Hidden == false).OrderBy(x => x.Order).ToArray(x => GetNestedTag(x, depth + 1)) ?? []
 		};
 	}
@@ -987,14 +1102,20 @@ public class WorkshopService : IWorkshopService
 		}
 	}
 
-	internal async Task<IPlayset?> ClonePlayset(string id)
+	/// <summary>
+	/// Clones a playset, or one of its published versions, into a new playset owned by the user.
+	/// </summary>
+	internal async Task<IPlayset?> ClonePlayset(string id, string? name = null, string? description = null, string? version = null)
 	{
 		if (Context is null)
 		{
 			return null;
 		}
 
-		var createPlaysetResult = await ProcessResult(await Context.Mods.ClonePlayset(id.ToString()));
+		// Like the in-game mods UI, the copy gets its own name and description, without one the backend names it
+		var createPlaysetResult = name is null && description is null
+			? await ProcessResult(await Context.Mods.ClonePlayset(id, playsetVersion: version ?? string.Empty))
+			: await ProcessResult(await Context.Mods.ClonePlayset(id, version ?? string.Empty, new PlaysetPresentation { Name = name, Description = description }));
 
 		if (createPlaysetResult.Success == ResultStatus.Failure)
 		{
@@ -1078,7 +1199,7 @@ public class WorkshopService : IWorkshopService
 
 		var result = await ProcessResult(await Context.Mods.GetPlaysetDetails(playsetId, playsetVersion));
 
-		return new Skyve.Domain.CS2.Content.Playset(result.Playset);
+		return result.Success && result.Playset is not null ? new Skyve.Domain.CS2.Content.Playset(result.Playset) : null;
 	}
 
 	public async Task<bool> SharePlayset(string playsetId, string displayName, string description)
@@ -1101,10 +1222,68 @@ public class WorkshopService : IWorkshopService
 
 		var result = await ProcessResult(await Context.Mods.Publishing.PublishPlayset(stagingData));
 
-		return true;
+		return result.Success;
 	}
 
-	internal async Task<bool> SubscribeToPlayset(string? id, string? version)
+	/// <summary>
+	/// Removes a published version of one of the user's playsets.
+	/// </summary>
+	public async Task<bool> UnpublishPlaysetVersion(string playsetId, string version)
+	{
+		if (Context is null || string.IsNullOrEmpty(playsetId) || string.IsNullOrEmpty(version))
+		{
+			return false;
+		}
+
+		return (await ProcessResult(await Context.Mods.Publishing.UnpublishPlaysetVersion(playsetId, version))).Success;
+	}
+
+	/// <summary>
+	/// Replaces the mods of the user's private playset with the mods of one of its published versions, like the in-game mods UI.
+	/// </summary>
+	public async Task<bool> RevertPlaysetToVersion(string playsetId, string version)
+	{
+		if (Context is null || string.IsNullOrEmpty(playsetId) || string.IsNullOrEmpty(version))
+		{
+			return false;
+		}
+
+		var mods = await ProcessResult(await Context.Mods.ListModsInPlayset(playsetId, version, 10_000));
+
+		if (!mods.Success || mods.Mods is null)
+		{
+			return false;
+		}
+
+		return (await ProcessResult(await Context.Mods.SetModsInPlayset(playsetId, mods.Mods))).Success != ResultStatus.Failure;
+	}
+
+	/// <summary>
+	/// Whether the user liked the playset, null if it could not be retrieved.
+	/// </summary>
+	public async Task<bool?> GetPlaysetLiked(string playsetId)
+	{
+		if (Context is null || string.IsNullOrEmpty(playsetId) || !IsLoggedIn)
+		{
+			return null;
+		}
+
+		var result = await Context.Mods.GetUserPlaysetRating(playsetId);
+
+		return result.Success ? result.Rating > 0 : null;
+	}
+
+	public async Task<bool> SetPlaysetLiked(string playsetId, bool liked)
+	{
+		if (Context is null || string.IsNullOrEmpty(playsetId))
+		{
+			return false;
+		}
+
+		return (await ProcessResult(await Context.Mods.RatePlayset(playsetId, liked ? 1 : 0))).Success;
+	}
+
+	public async Task<bool> SubscribeToPlayset(string? id, string? version)
 	{
 		if (Context is null || string.IsNullOrEmpty(id))
 		{
@@ -1114,7 +1293,7 @@ public class WorkshopService : IWorkshopService
 		return (await ProcessResult(await Context.Mods.SubscribePlayset(id, version))).Success;
 	}
 
-	internal async Task<bool> UnsubscribePlayset(string id)
+	public async Task<bool> UnsubscribePlayset(string id)
 	{
 		if (Context is null || string.IsNullOrEmpty(id))
 		{
@@ -1124,14 +1303,21 @@ public class WorkshopService : IWorkshopService
 		return (await ProcessResult(await Context.Mods.UnsubscribePlayset(id))).Success;
 	}
 
-	internal async Task<bool> SetPlaysetThumbnail(IPlayset playset, string selectedPath)
+	/// <summary>
+	/// Uploads the image as the playset's cover through the SDK, returns whether it succeeded.
+	/// </summary>
+	internal async Task<bool> SetPlaysetThumbnail(IPlayset playset, string imagePath)
 	{
-		if (Context is null)
+		if (Context is null || string.IsNullOrEmpty(playset.Id) || !CrossIO.FileExists(imagePath))
 		{
 			return false;
 		}
 
-		return (await ProcessResult(await Context.Mods.UpdatePlayset(playset.Id, new PlaysetPresentation { Name = playset.Name, DisplayImagePath = selectedPath }))).Success == ResultStatus.Success;
+		// Only the name and the cover are sent, the backend keeps everything that is left empty
+		var result = await ProcessResult(await Context.Mods.UpdatePlayset(playset.Id, new PlaysetPresentation { Name = playset.Name, DisplayImagePath = imagePath }));
+
+		// A partial success means the cover upload itself failed
+		return result.Success == ResultStatus.Success;
 	}
 
 	private bool ValidateMod(IPackageIdentity package)
@@ -1308,6 +1494,14 @@ public class WorkshopService : IWorkshopService
 		};
 	}
 
+	/// <summary>
+	/// The game registers with the PDX SDK as "Cities: Skylines II", which is the name its configuration lock is held under.
+	/// </summary>
+	private static bool IsGameLockHolder(string? lockHolder)
+	{
+		return lockHolder is not null && lockHolder.IndexOf("Cities: Skylines", StringComparison.OrdinalIgnoreCase) >= 0;
+	}
+
 	private async Task<T> ProcessResult<T>(T result, [CallerLineNumber] int? lineNumber = default, [CallerMemberName] string? memberName = default) where T : IResult
 	{
 		if (result.Error is null)
@@ -1331,7 +1525,26 @@ public class WorkshopService : IWorkshopService
 			errorPromptOpen = true;
 
 			var conflicts = await Context!.Mods.GetSyncConflicts();
-			_interfaceService.OpenConfgLockPrompt(conflicts.ConfigurationLockHolder);
+
+			// When the game crashes it can't release its lock, which then stays in effect until it times out.
+			// If the game isn't running anymore, its lock is stale and is taken over instead of asking the user.
+			if (IsGameLockHolder(conflicts.ConfigurationLockHolder) && !_citiesManager.IsRunning())
+			{
+				_logger.Warning($"[PDX] The configuration is locked by '{conflicts.ConfigurationLockHolder}' which isn't running anymore, taking over its lock");
+
+				var lockResult = await Context.Mods.AcquireConfigLock();
+
+				if (lockResult.Error is not null)
+				{
+					_logger.Error($"[PDX] Failed to take over the configuration lock: {lockResult.Error}");
+
+					_interfaceService.OpenConfgLockPrompt(conflicts.ConfigurationLockHolder);
+				}
+			}
+			else
+			{
+				_interfaceService.OpenConfgLockPrompt(conflicts.ConfigurationLockHolder);
+			}
 
 			errorPromptOpen = false;
 		}

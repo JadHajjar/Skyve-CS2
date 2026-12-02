@@ -10,13 +10,25 @@ internal class D_PdxSync : IDashboardItem
 {
 	private readonly IWorkshopService _workshopService;
 	private readonly INotifier _notifier;
+	private readonly IPlaysetManager _playsetManager;
+	private readonly DelayedAction _refreshUnusedVersions;
+	private List<IPackage> _unusedVersions = [];
+	private bool _cleaningUp;
 
 	public D_PdxSync()
 	{
-		ServiceCenter.Get(out _workshopService, out _notifier);
+		ServiceCenter.Get(out _workshopService, out _notifier, out _playsetManager);
+
+		_refreshUnusedVersions = new(2000, RefreshUnusedVersions);
 
 		_notifier.WorkshopSyncStarted += OnChangeEvent;
 		_notifier.WorkshopSyncEnded += OnChangeEvent;
+		_notifier.WorkshopSyncEnded += _refreshUnusedVersions.Run;
+		_notifier.ContentLoaded += _refreshUnusedVersions.Run;
+		_notifier.PlaysetUpdated += _refreshUnusedVersions.Run;
+		_notifier.PlaysetChanged += _refreshUnusedVersions.Run;
+
+		_refreshUnusedVersions.Run();
 	}
 
 	protected override void Dispose(bool disposing)
@@ -25,9 +37,72 @@ internal class D_PdxSync : IDashboardItem
 		{
 			_notifier.WorkshopSyncStarted -= OnChangeEvent;
 			_notifier.WorkshopSyncEnded -= OnChangeEvent;
+			_notifier.WorkshopSyncEnded -= _refreshUnusedVersions.Run;
+			_notifier.ContentLoaded -= _refreshUnusedVersions.Run;
+			_notifier.PlaysetUpdated -= _refreshUnusedVersions.Run;
+			_notifier.PlaysetChanged -= _refreshUnusedVersions.Run;
 		}
 
 		base.Dispose(disposing);
+	}
+
+	/// <summary>
+	/// Finds the mod versions on disk that no playset uses anymore, which can be removed with the integrity check.
+	/// </summary>
+	private async void RefreshUnusedVersions()
+	{
+		if (!_workshopService.IsReady || _cleaningUp || IsDisposed)
+		{
+			return;
+		}
+
+		try
+		{
+			var unusedVersions = await _playsetManager.GetUnusedModVersions();
+
+			if (unusedVersions.Count != _unusedVersions.Count || unusedVersions.Except(_unusedVersions).Any())
+			{
+				_unusedVersions = unusedVersions;
+
+				this.TryInvoke(OnResizeRequested);
+			}
+		}
+		catch (Exception ex)
+		{
+			ServiceCenter.Get<ILogger>().Exception(ex, "Failed to find the unused mod versions");
+		}
+	}
+
+	private async void CleanUpUnusedVersions()
+	{
+		var count = _unusedVersions.Count;
+		var size = _unusedVersions.Sum(x => x.LocalData?.FileSize ?? 0).SizeString(0);
+
+		if (count == 0 || MessagePrompt.Show(LocaleCS2.CleanUpUnusedVersionsInfo.FormatPlural(count, size), LocaleCS2.CleanUpUnusedVersions, PromptButtons.YesNo, PromptIcons.Question, form: App.Program.MainForm) != DialogResult.Yes)
+		{
+			return;
+		}
+
+		_cleaningUp = true;
+		OnResizeRequested();
+
+		try
+		{
+			await Task.Run(_playsetManager.RemoveUnusedModVersions);
+		}
+		catch (Exception ex)
+		{
+			ServiceCenter.Get<ILogger>().Exception(ex, "Failed to remove the unused mod versions");
+		}
+		finally
+		{
+			_cleaningUp = false;
+			_unusedVersions = [];
+
+			this.TryInvoke(OnResizeRequested);
+
+			_refreshUnusedVersions.Run();
+		}
 	}
 
 	private void OnChangeEvent()
@@ -120,5 +195,35 @@ internal class D_PdxSync : IDashboardItem
 		});
 
 		preferredHeight += BorderRadius / 2;
+
+		// Mod versions left on disk that no playset uses anymore, separated from the sync status
+		if (_unusedVersions.Count > 0 || _cleaningUp)
+		{
+			DrawDivider(e, e.ClipRectangle.Pad(BorderRadius), applyDrawing, ref preferredHeight);
+
+			if (!_cleaningUp)
+			{
+				e.Graphics.DrawStringItem(LocaleCS2.UnusedModVersions.FormatPlural(_unusedVersions.Count, _unusedVersions.Sum(x => x.LocalData?.FileSize ?? 0).SizeString(0))
+					, smallFont
+					, FormDesign.Design.OrangeColor
+					, textRect
+					, ref preferredHeight
+					, applyDrawing
+					, "Warning");
+			}
+
+			DrawButton(e, applyDrawing, ref preferredHeight, _cleaningUp ? null : CleanUpUnusedVersions, new ButtonDrawArgs
+			{
+				Icon = "Broom",
+				Font = smallFont,
+				Size = new Size(0, UI.Scale(20)),
+				Text = _cleaningUp ? LocaleCS2.CleaningUpUnusedVersions : LocaleCS2.CleanUpUnusedVersions,
+				Enabled = !_cleaningUp,
+				ColorStyle = ColorStyle.Orange,
+				Rectangle = e.ClipRectangle.Pad(BorderRadius)
+			});
+
+			preferredHeight += BorderRadius / 2;
+		}
 	}
 }

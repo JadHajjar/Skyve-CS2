@@ -1,6 +1,7 @@
 ﻿using Extensions;
 
 using Skyve.Domain.CS2.Enums;
+using Skyve.Domain.Enums;
 
 using System.Collections.Generic;
 
@@ -15,6 +16,7 @@ public class TagItem(TagSource source, string key, string value) : IWorkshopTag
 	public int? UsageCount { get; set; }
 	public int Depth { get; set; }
 	public int? Order { get; set; }
+	public TagFilterMode FilterMode { get; set; }
 	public string Icon => Source switch { TagSource.ID or TagSource.Workshop => "PDXMods", TagSource.Custom => "Search", _ => "Tag" };
 	public bool IsCustom => Source is TagSource.Custom;
 	public bool IsWorkshop => Source is TagSource.Workshop;

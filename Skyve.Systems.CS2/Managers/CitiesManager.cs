@@ -219,6 +219,21 @@ internal class CitiesManager : ICitiesManager
 			yield return "--disableCodeModding";
 		}
 
+		if (launchSettings.NoSplash)
+		{
+			yield return "--noSplash";
+		}
+
+		// The editor and the benchmark both take over the startup, only one of them can be used
+		if (launchSettings.StartEditor)
+		{
+			yield return "--startEditor";
+		}
+		else if (launchSettings.Benchmark)
+		{
+			yield return "--benchmark";
+		}
+
 		if (launchSettings.DisableBurstCompile)
 		{
 			yield return "--burst-disable-compilation";

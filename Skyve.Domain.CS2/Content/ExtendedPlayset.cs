@@ -11,9 +11,6 @@ using System.IO;
 namespace Skyve.Domain.CS2.Content;
 public class ExtendedPlayset : ICustomPlayset
 {
-	private Bitmap? _banner;
-	private byte[]? _bannerBytes;
-
 	public ExtendedPlayset()
 	{
 
@@ -33,61 +30,43 @@ public class ExtendedPlayset : ICustomPlayset
 	public bool IsFavorite { get; set; }
 	public bool NoBanner { get; set; }
     public GameLaunchOptions LaunchSettings { get; set; }
-    public byte[]? BannerBytes
-	{
-		get => _bannerBytes;
-		set
-		{
-			_bannerBytes = value;
-			_banner?.Dispose();
-			_banner = null;
-		}
-	}
+
+	/// <summary>
+	/// Local copy of the cover last uploaded from Skyve. The backend takes a while before it returns a new cover,
+	/// so this copy is shown as the playset's cover until the SDK reports a different cover than <see cref="ReplacedCover"/>.
+	/// </summary>
+	public string? UploadedCover { get; set; }
+
+	/// <summary>
+	/// The playset's online cover from before <see cref="UploadedCover"/> was uploaded.
+	/// </summary>
+	public string? ReplacedCover { get; set; }
 
 	[JsonIgnore]
 	public IPlayset? Playset { get; set; }
 	[JsonIgnore]
 	public IOnlinePlayset? OnlineInfo { get; set; }
 
-	bool ICustomPlayset.IsCustomThumbnailSet => _bannerBytes is not null;
+	/// <summary>
+	/// The thumbnail is the playset's cover, which is set through the SDK (see IPlaysetManager.SetPlaysetThumbnail).
+	/// </summary>
+	bool ICustomPlayset.IsCustomThumbnailSet => !string.IsNullOrWhiteSpace((Playset as Playset)?.ThumbnailUrl);
 
-	public void SetThumbnail(Image? image)
-	{
-		if (image == null)
-		{
-			BannerBytes = null;
-		}
-		else
-		{
-			BannerBytes = (byte[])new ImageConverter().ConvertTo(image, typeof(byte[]));
-		}
-	}
+	/// <summary>
+	/// Thumbnails are no longer stored locally, use IPlaysetManager.SetPlaysetThumbnail to set the playset's cover.
+	/// </summary>
+	void ICustomPlayset.SetThumbnail(Image? image) { }
 
 	bool IThumbnailObject.GetThumbnail(IImageService imageService, out Bitmap? thumbnail, out string? thumbnailUrl)
 	{
 		thumbnail = null;
 		thumbnailUrl = null;
 
-		if (NoBanner)
+		if (NoBanner || Playset is null)
 		{
 			return true;
 		}
 
-		if (_banner is not null)
-		{
-			thumbnail = _banner;
-		}
-		else if (BannerBytes is not null && BannerBytes.Length != 0)
-		{
-			using var ms = new MemoryStream(BannerBytes);
-
-			thumbnail = _banner = new Bitmap(ms);
-		}
-		else if (Playset is not null)
-		{
-			return Playset.GetThumbnail(imageService, out thumbnail, out thumbnailUrl);
-		}
-
-		return true;
+		return Playset.GetThumbnail(imageService, out thumbnail, out thumbnailUrl);
 	}
 }

@@ -1,9 +1,11 @@
 ﻿using PDX.SDK.Contracts.Service.Mods.Models;
 
+using Skyve.App.CS2.UserInterface.Forms;
 using Skyve.App.CS2.UserInterface.Panels;
 using Skyve.App.Interfaces;
 using Skyve.App.UserInterface.Forms;
 using Skyve.App.Utilities;
+using Skyve.Domain.CS2.Utilities;
 using Skyve.Systems.CS2.Services;
 
 using System.Drawing;
@@ -39,6 +41,7 @@ internal class RightClickService : IRightClickService
 		var anyWorkshopAndInstalled = list.Any(x => !x.IsLocal() && x.GetLocalPackageIdentity() is not null);
 		var anyNotRequired = list.Any(x => !modLogicManager.IsRequired(x.GetLocalPackageIdentity(), modUtil));
 		var anyVersionLocked = list.Any(x => packageUtil.GetStatus(x, out _) == DownloadStatus.VersionLocked);
+		var anyOldVersion = list.Any(x => HasOldVersion(x, packageUtil));
 
 		return
 		[
@@ -60,6 +63,7 @@ internal class RightClickService : IRightClickService
 					new(Locale.EditTags.FormatPlural(list.Count), "Tag", () => EditTags(list)),
 					new(Locale.EditCompatibility.FormatPlural(list.Count), "CompatibilityReport", () => { App.Program.MainForm.PushPanel(new PC_CompatibilityManagement(items)); }, visible: (userService.User.Manager || list.Any(item => userService.User.Equals(item.GetWorkshopInfo()?.Author))) && anyWorkshop),
 					new(Locale.RemoveVersionLock.FormatPlural(list.Count), "Lock", async () => await RemoveVersionLock(list, packageUtil)),
+					new(LocaleCS2.CleanUpOldVersions.FormatPlural(list.Count), "Broom", () => CleanUpOldVersions(list), visible: anyOldVersion),
 					SlickStripItem.Empty,
 					new((anyLocal && list[0] is IAsset ? Locale.DeleteAsset : Locale.DeletePackage).FormatPlural(list.Count), "Trash", () => AskThenDelete(list), visible: anyLocal),
 				]
@@ -100,6 +104,44 @@ internal class RightClickService : IRightClickService
 		});
 
 		return frm;
+	}
+
+	/// <summary>
+	/// A PDX mod is on an older version when the version used, or the version installed, isn't its latest version.
+	/// </summary>
+	private static bool HasOldVersion(IPackageIdentity package, IPackageUtil packageUtil)
+	{
+		if (package.IsLocal())
+		{
+			return false;
+		}
+
+		var latestVersion = package.GetWorkshopInfo()?.LatestVersion;
+
+		if (string.IsNullOrEmpty(latestVersion))
+		{
+			return false;
+		}
+
+		return new[] { packageUtil.GetSelectedVersion(package), package.Version, package.GetLocalPackageIdentity()?.Version }
+			.Any(version => !string.IsNullOrEmpty(version) && version != latestVersion);
+	}
+
+	private static async void CleanUpOldVersions(List<IPackageIdentity> list)
+	{
+		var packages = list.Where(x => !x.IsLocal()).ToList();
+
+		if (MessagePrompt.Show(LocaleCS2.CleanUpOldVersionsInfo.FormatPlural(packages.Count, packages.Count == 1 ? packages[0].CleanName(true) : packages.Count.ToString()), LocaleCS2.CleanUpOldVersions.FormatPlural(packages.Count), PromptButtons.YesNo, PromptIcons.Question, form: App.Program.MainForm) != DialogResult.Yes)
+		{
+			return;
+		}
+
+		var success = await Task.Run(() => ServiceCenter.Get<IPlaysetManager>().CleanUpOldModVersions(packages));
+
+		if (!success)
+		{
+			App.Program.MainForm.TryInvoke(() => MessagePrompt.Show(LocaleCS2.CleanUpOldVersionsFailed, LocaleCS2.CleanUpOldVersions.FormatPlural(packages.Count), PromptButtons.OK, PromptIcons.Error, form: App.Program.MainForm));
+		}
 	}
 
 	private static async Task RemoveVersionLock(IEnumerable<IPackageIdentity> list, IPackageUtil packageUtil)
@@ -168,15 +210,45 @@ internal class RightClickService : IRightClickService
 					new(Locale.EditPlaysetName, "Edit", () => EditName(playset)),
 					new(customPlayset.IsFavorite ? Locale.UnFavoriteThisPlayset : Locale.FavoriteThisPlayset, "Star", () => TogglePlaysetFavorite(playset)),
 					new(Locale.ChangePlaysetColor, "Paint", () => ChangeColor(playset)),
-					new(Locale.EditPlaysetThumbnail, "EditImage", () => ChangeThumbnail(playset)),
+					new(Locale.EditPlaysetThumbnail, "EditImage", () => ChangeThumbnail(playset), visible: playset.Ownership is PlaysetOwnership.OwnedByCurrentUser or PlaysetOwnership.LocalOnly or PlaysetOwnership.OwnedWhileLoggedOut),
 					SlickStripItem.Empty,
 					new(Locale.ResetPlaysetColor, "Select", () => ResetColor(playset), visible: customPlayset.Color.HasValue),
-					new(Locale.ResetPlaysetImage, "RemoveImage", () => ResetThumbnail(playset), visible: customPlayset.IsCustomThumbnailSet),
 				]
 			},
+			new(LocaleCS2.PlaysetDuplicate, "Copy", () => DuplicatePlayset(playset), visible: playset.Id is not null),
 			SlickStripItem.Empty,
 			new(Locale.PlaysetDelete, "Trash", () => DeletePlayset(playset))
 		];
+	}
+
+	/// <summary>
+	/// Like the in-game mods UI, duplicates a playset into a new one owned by the user with a name and description,
+	/// then opens the new playset's page. Shared playsets are duplicated at the version the user has.
+	/// </summary>
+	public static async void DuplicatePlayset(IPlayset playset)
+	{
+		using var form = new PublishPlaysetForm(
+			LocaleCS2.PlaysetDuplicate,
+			LocaleCS2.PlaysetDuplicateConfirm,
+			LocaleCS2.PlaysetDuplicateName.Format(playset.Name),
+			(playset as Domain.CS2.Content.Playset)?.Description,
+			null);
+
+		if (form.ShowDialog(App.Program.MainForm) != DialogResult.OK)
+		{
+			return;
+		}
+
+		var isOwned = playset.Ownership is PlaysetOwnership.OwnedByCurrentUser or PlaysetOwnership.LocalOnly or PlaysetOwnership.OwnedWhileLoggedOut;
+		var clone = await ServiceCenter.Get<IPlaysetManager>().ClonePlayset(playset, form.PlaysetName, form.PlaysetDescription, isOwned ? null : playset.Version);
+
+		if (clone is null)
+		{
+			MessagePrompt.Show(LocaleCS2.PlaysetDuplicateFailed, LocaleCS2.PlaysetDuplicate, PromptButtons.OK, PromptIcons.Error, form: App.Program.MainForm);
+			return;
+		}
+
+		App.Program.MainForm.TryInvoke(() => ServiceCenter.Get<IAppInterfaceService>().OpenPlaysetPage(clone));
 	}
 
 	private void EditName(IPlayset playset)
@@ -248,18 +320,32 @@ internal class RightClickService : IRightClickService
 
 			if (imagePrompt.PromptFile(App.Program.MainForm) == DialogResult.OK)
 			{
-				try
-				{
-					var customPlayset = playset.GetCustomPlayset();
-
-					customPlayset.SetThumbnail(Image.FromFile(imagePrompt.SelectedPath));
-
-					ServiceCenter.Get<IPlaysetManager>().Save(customPlayset);
-					ServiceCenter.Get<INotifier>().OnRefreshUI(true);
-				}
-				catch { }
+				_ = SetThumbnail(playset, imagePrompt.SelectedPath);
 			}
 		});
+	}
+
+	private static async Task SetThumbnail(IPlayset playset, string path)
+	{
+		bool result;
+
+		try
+		{
+			// The thumbnail is the playset's cover, set through the SDK
+			result = await ServiceCenter.Get<IPlaysetManager>().SetPlaysetThumbnail(playset, path);
+		}
+		catch (Exception ex)
+		{
+			ServiceCenter.Get<ILogger>().Exception(ex, "Failed to set the playset thumbnail");
+			result = false;
+		}
+
+		if (!result)
+		{
+			App.Program.MainForm.TryInvoke(() => MessagePrompt.Show(LocaleCS2.PlaysetThumbnailFailed, PromptButtons.OK, PromptIcons.Error, form: App.Program.MainForm));
+		}
+
+		ServiceCenter.Get<INotifier>().OnRefreshUI(true);
 	}
 
 	private void ResetColor(IPlayset playset)
@@ -272,15 +358,6 @@ internal class RightClickService : IRightClickService
 		ServiceCenter.Get<INotifier>().OnRefreshUI(true);
 	}
 
-	private void ResetThumbnail(IPlayset playset)
-	{
-		var customPlayset = playset.GetCustomPlayset();
-
-		customPlayset.SetThumbnail(null);
-
-		ServiceCenter.Get<IPlaysetManager>().Save(customPlayset);
-		ServiceCenter.Get<INotifier>().OnRefreshUI(true);
-	}
 
 	private void TogglePlaysetFavorite(IPlayset playset)
 	{

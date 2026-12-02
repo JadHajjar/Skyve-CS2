@@ -502,16 +502,7 @@ public partial class CommentControl : SlickControl
 
 		private void OpenUrl(string url)
 		{
-			var regex = Regex.Match(url, @"mods\.paradoxplaza\.com/mods/(\d+)");
-
-			if (regex.Success)
-			{
-				ServiceCenter.Get<IAppInterfaceService>().OpenPackagePage(new GenericPackageIdentity(Defaults.WORKSHOP_SOURCE, regex.Groups[1].Value), false);
-
-				return;
-			}
-
-			PlatformUtil.OpenUrl(url);
+			PlatformUtil.OpenContentLink(url);
 		}
 
 		private void NewLine()

@@ -3,17 +3,40 @@
     "Stable": false,
     "Beta": false,
     "Version": "1.4.0",
-    "Date": "2026-11-28",
+    "Date": "2026-12-02",
     "ChangeGroups": [
       {
-        "Name": "Changes",
+        "Name": "Playsets",
         "Changes": [
-          "Added support for the new 'Hidden' mod visibility, hidden mods are now tagged as such and can be selected when editing a mod if the game supports it.",
-          "Fixed the mod visibility selected when editing a mod not being saved, the available options now also match the in-game mods UI.",
-          "Fixed the load order never being applied to your playset, Skyve now orders all of the active playset's mods and sends them as a unique sequence.",
-          "Fixed mods sometimes loading before the mods they require or should load after, mods without any requirements between them now keep their current order.",
-          "Fixed sorting by load order putting mods outside of the load order first, and the compatibility report sorting it in reverse.",
-          "The load order is now also refreshed when switching playsets, and is no longer changed for playsets you are subscribed to."
+          "Added shared playsets' info and versions in the playset page.",
+          "Added the ability to publish new versions of your playsets, revert to an older version, or delete one.",
+          "Added the ability to subscribe to, like, and switch the version of a shared playset.",
+          "Added the 'Follow latest version' option for playsets you're subscribed to.",
+          "Added the ability to duplicate any playset, including shared ones.",
+          "Added new launch settings to skip the splash screens, start the editor, or run the benchmark.",
+          "Playset thumbnails are now uploaded to PDX Mods and show up right away.",
+          "Fixed the load order not being applied, and mods sometimes loading before the mods they require."
+        ]
+      },
+      {
+        "Name": "PDX Mods",
+        "Changes": [
+          "Added the ability to exclude tags, click a tag twice to exclude it.",
+          "Added the 'By followed creators' feed and the 'Include credited mods' filter.",
+          "Added the mod's collaborators to the mod page.",
+          "Added support for the new 'Hidden' mod visibility."
+        ]
+      },
+      {
+        "Name": "Other Changes",
+        "Changes": [
+          "Updated to PDX SDK 2.5.0",
+          "Added 'Clean up old versions' to the right-click menu of outdated mods.",
+          "Added a warning to the PDX Mods sync widget for mod versions that aren't used by any playset.",
+          "Links to unknown websites now ask for confirmation before opening.",
+          "Links to a creator's page now open their page in Skyve.",
+          "Fixed the 'Configuration Locked' popup showing after the game crashed.",
+          "Fixed exporting a playset or downloading a log report failing in some cases."
         ]
       }
     ]

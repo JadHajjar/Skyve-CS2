@@ -101,7 +101,7 @@ public partial class PC_ViewReviewRequest : PC_PackagePageBase
 			return;
 		}
 
-		var fileName = CrossIO.Combine(ServiceCenter.Get<ILocationService>().SkyveDataPath, ".SupportLogs", $"RequestBy_{_userService.TryGetUser(_request.UserId)?.Name}_{DateTime.Now:yy-MM-dd_HH-mm}.zip");
+		var fileName = CrossIO.Combine(ServiceCenter.Get<ILocationService>().SkyveDataPath, ".SupportLogs", $"RequestBy_{GetRequesterFileName()}_{DateTime.Now:yy-MM-dd_HH-mm}.zip");
 
 		Directory.CreateDirectory(Path.GetDirectoryName(fileName));
 
@@ -110,6 +110,24 @@ public partial class PC_ViewReviewRequest : PC_PackagePageBase
 		PlatformUtil.OpenFolder(fileName);
 
 		logControl.Loading = false;
+	}
+
+	/// <summary>
+	/// The requester's name for the log report's file name, usernames can be emails or contain characters
+	/// that are not allowed in file names, so those are removed.
+	/// </summary>
+	private string GetRequesterFileName()
+	{
+		var name = _userService.TryGetUser(_request.UserId)?.Name;
+
+		if (string.IsNullOrWhiteSpace(name))
+		{
+			name = _request.UserId;
+		}
+
+		name = name?.EscapeFileName().Trim();
+
+		return string.IsNullOrWhiteSpace(name) ? "Unknown" : name!;
 	}
 
 	protected override void UIChanged()

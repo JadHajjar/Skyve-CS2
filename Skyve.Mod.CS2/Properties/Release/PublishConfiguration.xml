@@ -90,13 +90,33 @@ You can also customize the theme, colors, and UI scale of the app in the Theme C
   <Screenshot Value="Properties/Release/Screenshot_10.png" />
   <Tag Value="Code Mod" />
   <ForumLink Value="https://forum.paradoxplaza.com/forum/threads/skyve.1644654" />
-  <ModVersion Value="1.3.1" />
+  <ModVersion Value="1.4.0" />
   <GameVersion Value="*" />
   <ChangeLog>
-# v1.3.1
-## Changes
-* Added support to toggle for keeping a playset's mods downloaded.
-* Updated to the PDX SDK v2.4.0
+## Playsets
+* Added shared playsets' info and versions in the playset page.
+* Added the ability to publish new versions of your playsets, revert to an older version, or delete one.
+* Added the ability to subscribe to, like, and switch the version of a shared playset.
+* Added the 'Follow latest version' option for playsets you're subscribed to.
+* Added the ability to duplicate any playset, including shared ones.
+* Added new launch settings to skip the splash screens, start the editor, or run the benchmark.
+* Playset thumbnails are now uploaded to PDX Mods and show up right away.
+* Fixed the load order not being applied, and mods sometimes loading before the mods they require.
+
+## PDX Mods
+* Added the ability to exclude tags, click a tag twice to exclude it.
+* Added the 'By followed creators' feed and the 'Include credited mods' filter.
+* Added the mod's collaborators to the mod page.
+* Added support for the new 'Hidden' mod visibility.
+
+## Other Changes
+* Updated to PDX SDK 2.5.0
+* Added 'Clean up old versions' to the right-click menu of outdated mods.
+* Added a warning to the PDX Mods sync widget for mod versions that aren't used by any playset.
+* Links to unknown websites now ask for confirmation before opening.
+* Links to a creator's page now open their page in Skyve.
+* Fixed the 'Configuration Locked' popup showing after the game crashed.
+* Fixed exporting a playset or downloading a log report failing in some cases.
 </ChangeLog>
   <ExternalLink Type="discord" Url="https://discord.gg/E4k8ZEtRxd" />
   <ExternalLink Type="github" Url="https://github.com/JadHajjar/Skyve" />
