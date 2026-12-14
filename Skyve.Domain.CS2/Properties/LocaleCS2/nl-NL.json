@@ -99,8 +99,8 @@
     "One": "This will download {0} mod that is currently not on your device.",
     "Plural": "This will download {0} mods that are currently not on your device."
   },
-  "FollowLatestVersion": "Follow latest playset version",
-  "FollowLatestVersion_Tip": "When enabled, this playset moves to each new version as soon as it is published. When disabled, it stays on the current version.",
+  "FollowLatestVersion": "Volg laatste playsetversie",
+  "FollowLatestVersion_Tip": "Wanneer dit is ingeschakeld, wordt deze playset bijgewerkt zodra een nieuwe versie wordt gepubliceerd. Wanneer dit is uitgeschakeld, blijft de huidige versie behouden.",
   "InvalidFolderSettings": "Ongeldige instelling gedetecteerd",
   "InvalidFolderSettingsInfo": "Skyve was niet in staat om de data map van Skylines II goed te detecteren.\r\n\r\nKlik hier om de data map handmatig te selecteren.",
   "SkyvenotSetUpInfo": "Skyve was nog niet ingesteld. Start alstublieft de burgers: Skylines II met Skyve ingeschakeld om de installatie te voltooien.\r\n\r\nZorg ervoor dat mods succesvol laden is en, zo niet, probeer een nieuwe playset aan te maken met alleen Skyve inbegrepen.",
@@ -253,14 +253,14 @@
   "HiddenModTitle": "Deze mod is verborgen",
   "HiddenModInfo": "Only you can view this mod. It won't appear in search or browsing. Make your mod public when you're ready for players to see it.",
   "Collaborators": {
-    "One": "Collaborator",
-    "Plural": "Collaborators"
+    "One": "Medewerker",
+    "Plural": "Medewerkers"
   },
-  "CollaboratorTitle_CO_OWNER": "Co-owner",
-  "CollaboratorTitle_COLLABORATOR": "Collaborator",
-  "CollaboratorTitle_MAINTAINER": "Maintainer",
+  "CollaboratorTitle_CO_OWNER": "Mede-eigenaar",
+  "CollaboratorTitle_COLLABORATOR": "Medewerker",
+  "CollaboratorTitle_MAINTAINER": "Beheerder",
   "CollaboratorTitle_EDITOR": "Editor",
-  "CollaboratorTitle_QA": "QA",
+  "CollaboratorTitle_QA": "Kwaliteitscontroleur",
   "CollaboratorTitle_TRANSLATOR": "Vertaler",
   "PlaysetThumbnailFailed": "Failed to update the playset's thumbnail. Make sure you are logged in and connected, then try again.",
   "PlaysetSharingTitle": "Sharing",
