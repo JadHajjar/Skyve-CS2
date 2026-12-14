@@ -99,8 +99,8 @@
     "One": "This will download {0} mod that is currently not on your device.",
     "Plural": "This will download {0} mods that are currently not on your device."
   },
-  "FollowLatestVersion": "Volg laatste playsetversie",
-  "FollowLatestVersion_Tip": "Wanneer dit is ingeschakeld, wordt deze playset bijgewerkt zodra een nieuwe versie wordt gepubliceerd. Wanneer dit is uitgeschakeld, blijft de huidige versie behouden.",
+  "FollowLatestVersion": "Volg laatste speelsetversie",
+  "FollowLatestVersion_Tip": "Wanneer dit is ingeschakeld, wordt deze speelset bijgewerkt zodra een nieuwe versie wordt gepubliceerd. Wanneer dit is uitgeschakeld, blijft de huidige versie behouden.",
   "InvalidFolderSettings": "Ongeldige instelling gedetecteerd",
   "InvalidFolderSettingsInfo": "Skyve was niet in staat om de data map van Skylines II goed te detecteren.\r\n\r\nKlik hier om de data map handmatig te selecteren.",
   "SkyvenotSetUpInfo": "Skyve was nog niet ingesteld. Start alstublieft de burgers: Skylines II met Skyve ingeschakeld om de installatie te voltooien.\r\n\r\nZorg ervoor dat mods succesvol laden is en, zo niet, probeer een nieuwe playset aan te maken met alleen Skyve inbegrepen.",
@@ -330,7 +330,7 @@
     "Plural": "v{0} - {1} - {2} mods"
   },
   "PlaysetSwitchVersion": "Switch to this version",
-  "PlaysetSwitchVersionConfirm": "Are you sure you want to switch the playset \"{0}\" to version {1}? It will stay on that version until you turn on following the latest playset version.",
+  "PlaysetSwitchVersionConfirm": "Weet je zeker dat je de speelset \"{0}\" wilt overschakelen naar versie {1}? Het blijft op die versie staan ​​totdat je de optie inschakelt om de laatste speelsetversie te volgen.",
   "PlaysetNotAvailableWhileActive": "Not available while this playset is active.",
   "PlaysetRevertVersion": "Revert to this version",
   "PlaysetRevertVersionConfirm": "Are you sure you want to revert the playset \"{0}\"? This will replace the mods in your private playset with the mods in version {1}. This action cannot be undone.",
