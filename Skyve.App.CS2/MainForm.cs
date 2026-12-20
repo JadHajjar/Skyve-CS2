@@ -122,8 +122,6 @@ public partial class MainForm : BasePanelForm
 			}
 			catch { }
 		}
-
-		base_PB_Icon.Loading = true;
 	}
 
 	private void VersionObsolete()
@@ -186,13 +184,13 @@ public partial class MainForm : BasePanelForm
 
 	private void ConnectionHandler_ConnectionChanged(ConnectionState newState)
 	{
-		base_PB_Icon.Invalidate();
+		this.TryBeginInvoke(base_PB_Icon.Invalidate);
 	}
 
 	private void StartTimeoutTimer_Elapsed(object sender, System.Timers.ElapsedEventArgs e)
 	{
 		buttonStateRunning = null;
-		//base_PB_Icon.Loading = false;
+		this.TryBeginInvoke(base_PB_Icon.Invalidate);
 
 		_citiesManager.SetLaunchingStatus(false);
 
@@ -204,6 +202,7 @@ public partial class MainForm : BasePanelForm
 
 	private void CitiesManager_MonitorTick(bool isAvailable, bool isRunning)
 	{
+		var refreshIcon = isGameRunning != isRunning || buttonStateRunning == isRunning;
 		isGameRunning = isRunning;
 
 		if (buttonStateRunning is null || buttonStateRunning == isRunning)
@@ -212,11 +211,6 @@ public partial class MainForm : BasePanelForm
 			{
 				_startTimeoutTimer.Stop();
 			}
-
-			//if (base_PB_Icon.Loading != isRunning)
-			//{
-			//	base_PB_Icon.Loading = isRunning;
-			//}
 
 			base_PB_Icon.LoaderSpeed = 0.15;
 
@@ -228,6 +222,11 @@ public partial class MainForm : BasePanelForm
 			//	mainPage.B_StartStop.Loading = false;
 			//}
 		}
+
+		if (refreshIcon)
+		{
+			this.TryBeginInvoke(base_PB_Icon.Invalidate);
+		}
 	}
 
 	private void Base_PB_Icon_Paint(object sender, PaintEventArgs e)
@@ -236,13 +235,22 @@ public partial class MainForm : BasePanelForm
 
 		var backBrightness = FormDesign.Design.MenuColor.GetBrightness();
 		var foreBrightness = FormDesign.Design.ForeColor.GetBrightness();
+		var pressed = base_PB_Icon.HoverState.HasFlag(HoverState.Pressed);
 
-		using var icon = new Bitmap(IconManager.GetIcons("AppIcon").FirstOrAny(x => x.Key > base_PB_Icon.Width).Value).Color(base_PB_Icon.HoverState.HasFlag(HoverState.Hovered) && !base_PB_Icon.HoverState.HasFlag(HoverState.Pressed) ? FormDesign.Design.MenuForeColor : Math.Abs(backBrightness - foreBrightness) < 0.4F ? FormDesign.Design.BackColor : FormDesign.Design.ForeColor);
+		using var icon = new Bitmap(IconManager.GetIcons("AppIcon").FirstOrAny(x => x.Key > base_PB_Icon.Width).Value).Color(base_PB_Icon.HoverState.HasFlag(HoverState.Hovered) && !pressed ? FormDesign.Design.MenuForeColor : Math.Abs(backBrightness - foreBrightness) < 0.4F ? FormDesign.Design.BackColor : FormDesign.Design.ForeColor);
 
 		var useGlow = !ConnectionHandler.IsConnected
 			|| (buttonStateRunning is not null && buttonStateRunning != isGameRunning)
 			|| isGameRunning
-			|| base_PB_Icon.HoverState.HasFlag(HoverState.Pressed);
+			|| pressed;
+
+		// Loading schedules the next paint and restarts the animation clock when set.
+		var animateGlow = useGlow && !pressed && !AnimationHandler.NoAnimations;
+
+		if (base_PB_Icon.Loading != animateGlow)
+		{
+			base_PB_Icon.Loading = animateGlow;
+		}
 
 		e.Graphics.DrawImage(icon, base_PB_Icon.ClientRectangle);
 
@@ -279,7 +287,7 @@ public partial class MainForm : BasePanelForm
 
 			glowIcon.Tint(Sat: color.GetSaturation(), Hue: color.GetHue());
 
-			if (base_PB_Icon.Loading && !base_PB_Icon.HoverState.HasFlag(HoverState.Pressed))
+			if (animateGlow)
 			{
 				const int loops = 2;
 				const int target = 256;
@@ -301,6 +309,7 @@ public partial class MainForm : BasePanelForm
 	protected override void UIChanged()
 	{
 		base.UIChanged();
+		base_PB_Icon.Invalidate();
 
 		MinimumSize = UI.Scale(new Size(600, 350));
 
@@ -354,6 +363,7 @@ public partial class MainForm : BasePanelForm
 			new BackgroundAction("Starting Cities: Skylines", _citiesManager.Launch).Run();
 		}
 
+		base_PB_Icon.Invalidate();
 		_startTimeoutTimer.Stop();
 		_startTimeoutTimer.Start();
 	}
