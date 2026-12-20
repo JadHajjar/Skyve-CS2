@@ -244,7 +244,7 @@
   "ConfigLockedTakeLockButton": "Negeren & doorgaan",
   "Public": "Openbaar",
   "Hidden": "Verborgen",
-  "AclConfirmChange": "Confirm visibility change",
+  "AclConfirmChange": "Zichtbaarheidswijziging bevestigen",
   "AclWarningLeavingHidden": "You won't be able to make this mod hidden again while it has subscribers or other mods depend on it. Do you want to continue?",
   "AclWarningLeavingPrivate": "You won't be able to make this mod private again while it has subscribers or other mods depend on it. Do you want to continue?",
   "SystemTagType_AiDisclosure": "AI-verklaring",
