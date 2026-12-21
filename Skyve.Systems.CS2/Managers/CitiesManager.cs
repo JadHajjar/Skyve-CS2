@@ -18,6 +18,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Timers;
 using System.Windows.Forms;
@@ -34,6 +35,7 @@ internal class CitiesManager : ICitiesManager
 	private readonly IServiceProvider _serviceProvider;
 
 	private bool lastRunningState;
+	private int launchRequest;
 
 	public event MonitorTickDelegate? MonitorTick;
 	public event Action? GameOpened;
@@ -112,6 +114,9 @@ internal class CitiesManager : ICitiesManager
 
 	public async void Launch()
 	{
+		// The start button can reset before sync finishes. A retry (even Cancel)
+		// supersedes the previous wait without cancelling the sync itself.
+		var request = Interlocked.Increment(ref launchRequest);
 		var subscriptionsManager = _serviceProvider.GetService<ISubscriptionsManager>();
 
 		if (subscriptionsManager!.IsRunning)
@@ -123,9 +128,9 @@ internal class CitiesManager : ICitiesManager
 				case DialogResult.Yes:
 					_logger.Info("Waiting for Synchronize to finish before launching the game");
 
-					while (subscriptionsManager!.IsRunning)
+					while (request == Volatile.Read(ref launchRequest) && subscriptionsManager.IsRunning)
 					{
-						await Task.Delay(50);
+						await Task.Delay(250);
 					}
 
 					break;
@@ -136,6 +141,11 @@ internal class CitiesManager : ICitiesManager
 			_logger.Info("Running Synchronize before launching the game");
 
 			await _serviceProvider.GetService<IWorkshopService>()!.RunSync();
+		}
+
+		if (request != Volatile.Read(ref launchRequest))
+		{
+			return;
 		}
 
 		var playsetManager = _serviceProvider.GetService<IPlaysetManager>();
