@@ -425,9 +425,31 @@ internal class PlaysetManager : IPlaysetManager
 	{
 		try
 		{
+			var selection = packages.ToArray();
+
 			foreach (var playset in Playsets)
 			{
-				await _packageUtil.SetIncluded(packages, value, playset.Id, withVersion, promptForDependencies);
+				if (value)
+				{
+					await _packageUtil.SetIncluded(selection, true, playset.Id, withVersion, promptForDependencies);
+					continue;
+				}
+
+				// Paradox rejects a bulk removal if any mod is absent from the target playset.
+				var removals = new List<IPackageIdentity>();
+
+				foreach (var package in selection)
+				{
+					if (string.IsNullOrEmpty(package.Source) || _packageUtil.IsIncluded(package, playset.Id, withVersion: false))
+					{
+						removals.Add(package);
+					}
+				}
+
+				if (removals.Count > 0)
+				{
+					await _packageUtil.SetIncluded(removals, false, playset.Id, withVersion, promptForDependencies);
+				}
 			}
 		}
 		catch (Exception ex)
