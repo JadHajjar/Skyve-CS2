@@ -174,6 +174,11 @@ internal class ContentManager : IContentManager
 	{
 		var gameMapsPath = CrossIO.Combine(_settings.FolderSettings.AppDataPath, "Maps", _settings.FolderSettings.UserIdentifier);
 
+		if (!Directory.Exists(gameMapsPath))
+		{
+			return null;
+		}
+
 		var mapsPackage = GetPackage(gameMapsPath, true, null);
 
 		if (mapsPackage is not null)
@@ -190,7 +195,6 @@ internal class ContentManager : IContentManager
 		var gameModsPath = CrossIO.Combine(_settings.FolderSettings.AppDataPath, "Mods");
 		var gameAssetsPath = CrossIO.Combine(_settings.FolderSettings.AppDataPath, "ImportedData");
 		var gameSavesPath = CrossIO.Combine(_settings.FolderSettings.AppDataPath, "Saves", _settings.FolderSettings.UserIdentifier);
-		var gameMapsPath = CrossIO.Combine(_settings.FolderSettings.AppDataPath, "Maps", _settings.FolderSettings.UserIdentifier);
 
 		if (Directory.Exists(gameModsPath))
 		{
@@ -223,7 +227,7 @@ internal class ContentManager : IContentManager
 		}
 
 		var savesPackage = GetPackage(gameSavesPath, true, null);
-		var mapsPackage = GetPackage(gameMapsPath, true, null);
+		var mapsPackage = GetMapFiles();
 
 		if (savesPackage is not null)
 		{
@@ -237,9 +241,8 @@ internal class ContentManager : IContentManager
 		if (mapsPackage is not null)
 		{
 #if DEBUG
-			_logger.Debug($"Found built-in maps package: '{mapsPackage.LocalData.Folder}'");
+			_logger.Debug($"Found built-in maps package: '{mapsPackage.LocalData?.Folder}'");
 #endif
-			mapsPackage.IsBuiltIn = true;
 			packages.Add(mapsPackage);
 		}
 
