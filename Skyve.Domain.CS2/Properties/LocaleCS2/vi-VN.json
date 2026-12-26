@@ -80,7 +80,7 @@
   "Logout": "Đăng xuất",
   "NotLoggedInCheckNotification": "Bạn chưa đăng nhập vào Paradox, hãy kiểm tra thông báo của bạn để biết thêm thông tin.",
   "HideUserSection": "Ẩn hồ sơ của bạn trong menu chính",
-  "NoSplash": "Skip splash screens",
+  "NoSplash": "",
   "NoSplash_Tip": "Skips the splash screens shown when the game starts up.",
   "StartEditor": "Start the editor",
   "StartEditor_Tip": "Opens the editor directly once the game has started up.",
@@ -250,7 +250,7 @@
   "SystemTagType_AiDisclosure": "AI disclosure",
   "AiDisclosurePolicy": "AI disclosure policy",
   "ModVisibility": "Visibility",
-  "HiddenModTitle": "This mod is hidden",
+  "HiddenModTitle": "Bản mod này đang bị ẩn",
   "HiddenModInfo": "Only you can view this mod. It won't appear in search or browsing. Make your mod public when you're ready for players to see it.",
   "Collaborators": {
     "One": "Collaborator",
